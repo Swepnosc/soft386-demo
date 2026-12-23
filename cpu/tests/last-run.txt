@@ -1,0 +1,32 @@
+constants repeated in the modules                          ok, 66 uses of 56 constants, 64 comparisons with m386.def
+microcode language: both notations, checks, fresh files    ok, all 32 mistakes caught
+microcode and simulator build                              ok, 2000 of 2048 words
+work in ring 0, ring 3, V86 with random INTR and NMI (1,3000) ok, raised 4648 INTR, 1173 NMI
+work in ring 0, ring 3, V86 with random INTR and NMI (2,2200) ok, raised 6935 INTR, 1780 NMI
+work in ring 0, ring 3, V86 with random INTR and NMI (3,1500) ok, raised 11928 INTR, 3020 NMI
+bus contract checker                                       ok, no violation
+breakpoints, #NM and escapes without x87, LOCK             ok, 33 checks
+LOOP and JCXZ with address and operand size prefixes       ok, 56 checks
+flags after DIV and IDIV as on a 386EX, #DE                ok, 25 groups, 4800 divisions
+prefetch queue of 16 bytes                                 ok, 15 to 18 old bytes behind a store
+registers after a fault inside POPA, POPAD                 ok, 4 groups, 96 places
+LIDT with limit 0 and INT 3 shut the processor down        ok, protected and real mode
+random protected-mode cases against Bochs                  ok, 60000 cases, 41 known differences
+SingleStepTests 80386, real mode (4294967295 per opcode at most) 1758666 of 1758699 passed, skipped 1
+  opcodes with a difference (see README)                   6660 66E5 67F6.7 D4 E5 F6.7
+test386.asm                                                ok, reached POST FF, all 44926 result lines are equal
+every instruction and event that is marked as started does start ok
+proof: before-split/ + LOOP + all5 + rec1 + event + queue + popa = the core    ok, 13 of 13 checks (tests/equal.sh run on its own afterwards, pyosys 0.72)
+microcode and simulator build                                      ok, 2000 of 2048 words
+instruction cut by a missing page: CR2                             ok, 23 cases with 3 memory timings
+relative jump right behind a write to its target                   ok, 53 cases with 3 memory timings
+relative jump right behind a change of its page                    ok, 17 cases with 3 memory timings
+encodings that a 386 does not have                                 ok, 238 cases with 3 memory timings
+page protection, error codes, A and D bits                         ok, 384 cases with 3 memory timings
+INTR and NMI behind STI, MOV SS and POP SS                         ok, 7 cases with 3 memory timings
+write over a page border into a missing page                       ok, 14 cases with 3 memory timings
+relative jump right behind port 92h (A20)                          ok, 6 cases with 3 memory timings
+debug exceptions, NMI and INTR in front of a relative jump         ok, 300 cases with 3 memory timings
+every instruction form on its corners against Bochs                ok, 65862 cases, 550 known differences
+INTR and NMI at every clock of a sample of the cases               ok, 88410 interrupts
+every instruction and event that is marked as started does start   ok

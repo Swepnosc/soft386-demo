@@ -1,0 +1,144 @@
+[    0.000 ms] POST 00
+[    0.009 ms] POST 01
+[    4.501 ms] POST 02
+[   53.477 ms] POST 03
+[   53.479 ms] POST 10
+[   53.619 ms] POST 11
+[   56.284 ms] POST 12
+[   57.169 ms] POST 13
+[   60.502 ms] POST 14
+[   61.033 ms] POST 15
+[10706.261 ms] peek, instructions 86448475, SD blocks read 8420
+| C: HD1, Pri[ 1], CHS=    0-32-33, start=     1 MB, size=   124 MB               
+| HimemX 3.39 [03/12/25] (c) 1995 Till Gerken, 2001-2006 tom ehlert               
+| Fast A20 method used                                                            
+| UMBM: Upper Memory Blocks: D000-EFFF                                            
+| Kernel: allocated 46 Diskbuffers = 24472 Bytes in HMA                           
+|                                                                                 
+| FreeCom version 0.86 - WATCOMC - XMS_Swap [Dec 30 2024 22:10:51]                
+| C:\>cd \boom                                                                    
+| C:\BOOM>rem                                                                     
+| C:\BOOM>boom -nosound -timedemo short                                           
+| Looking in .                                                                    
+| IWAD found: ./doom.wad                                                          
+| Ultimate DOOM version                                                           
+|                          The Ultimate DOOM Startup v2.02                        
+|                                                                                 
+| Built on Oct  9 1999                                                            
+| Playing demo short.lmp                                                          
+| V_Init: allocate screens.                                                       
+| M_LoadDefaults: Load system defaults.                                           
+| W_Init: Init WADfiles.                                                          
+|  adding ./doom.wad                                                              
+|  adding short.lmp                                                               
+|                                                                                 
+| M_Init: Init miscellaneous info.                                                
+| R_Init: Init DOOM refresh daemon - [ ....               ]                       
+[11941.754 ms] peek, instructions 91025096, SD blocks read 11036
+| C: HD1, Pri[ 1], CHS=    0-32-33, start=     1 MB, size=   124 MB               
+| HimemX 3.39 [03/12/25] (c) 1995 Till Gerken, 2001-2006 tom ehlert               
+| Fast A20 method used                                                            
+| UMBM: Upper Memory Blocks: D000-EFFF                                            
+| Kernel: allocated 46 Diskbuffers = 24472 Bytes in HMA                           
+|                                                                                 
+| FreeCom version 0.86 - WATCOMC - XMS_Swap [Dec 30 2024 22:10:51]                
+| C:\>cd \boom                                                                    
+| C:\BOOM>rem                                                                     
+| C:\BOOM>boom -nosound -timedemo short                                           
+| Looking in .                                                                    
+| IWAD found: ./doom.wad                                                          
+| Ultimate DOOM version                                                           
+|                          The Ultimate DOOM Startup v2.02                        
+|                                                                                 
+| Built on Oct  9 1999                                                            
+| Playing demo short.lmp                                                          
+| V_Init: allocate screens.                                                       
+| M_LoadDefaults: Load system defaults.                                           
+| W_Init: Init WADfiles.                                                          
+|  adding ./doom.wad                                                              
+|  adding short.lmp                                                               
+|                                                                                 
+| M_Init: Init miscellaneous info.                                                
+| R_Init: Init DOOM refresh daemon - [ .......            ]                       
+[17299.684 ms] st_init   clocks 934182912, instructions 119402967, SD blocks read 14786 written 3171
+[18169.249 ms] gfx   clocks 981139456, instructions 124560434, SD blocks read 15185 written 3595
+[40983.625 ms] peek, instructions 309458355, SD blocks read 21766
+| m l n n n o o n o . m n l n m b ` g d j f \ \ \ \ ] ] ] \ [ Z Y W W X W X W U W 
+| W W X X W W V V V V W W W W X W W X X X X W W X W U U U U U U U . . . . . . . . 
+| m l n n l m n l l n m n l n m b ` g c a e \ \ \ \ ] ] \ \ \ [ X W W W W W W V W 
+| V W W X W W W V W W W W W W X X X X W W W X X X X U U U U U V U . . . . . . . . 
+| m l n n l m n l l n m m m m m b ` g c a e \ \ ] \ ] \ \ \ \ Y W W W W W W W W V 
+| V W W W W W W W W W W W W W X X X X W W W X X Y Y U U U U U V U . . . . . . . . 
+| n m m n l m n l l n m m m m m b a g c d f \ \ \ \ ] ] \ \ \ X W W W W W W W W V 
+| V W W W W W W W W W W W X W X X X X W W W W Y Y Y W U U U U U . . . . . . . . . 
+| n m m n m m m l l n m m m m m b a d ` d f \ \ ] ] ] ] \ \ Z W W W W W X X W W V 
+| V W W W W U W W W W V U W W W W W W W W W W X Y Y W U U U U U . . . . . . . . . 
+| n m m n m m m l l n m m m m m ` a d ` d f \ \ \ [ \ \ \ Y W W W W W W X X W W W 
+| W V W W W U W W W W U U U W W W W W W W W W X Y Z X U U U U N . . . n . . . . . 
+| n l n n m m m l l n m m m m m ` a d a b e \ Z Z Y Z Y Z Y W W W W W W X Y W W W 
+| W W W U W V V U V V V V U V W W W W W X X X X Y Y Y U U U U . . . . . . . . . . 
+| n l n n m n n m n n m m m m m ` a b a b e \ Z Z Z Z Y Y Y X X X W W W Y [ X W W 
+| W W V U U W U U V V W W V W W W W W X Y Y X X X Y Y U U U . . . . O . . . . . . 
+| n l n n m n n m n n m m m n n ` a b [ b e \ \ [ \ Z Z Z Y Y X X W X X Y [ [ W W 
+| W W U U V W U U U V W W W W W W W X Y Y Y W X X Y Y U U U . . . . . . . . . . . 
+| m l n n m n n m n n m m m n n ` a b [ b e \ \ ] ] [ Z Z [ Z Z Y Y Y X Z [ Z W W 
+| Y X U U U W U V U U W W W W W W W X Y Y Y X W X Y W U U U . . . . . . . . . . . 
+| m l n n m n n n n m m n m n n ` a b [ _ d \ ] ] ] \ \ [ \ \ \ Z [ Z Z \ \ Z X W 
+| Y W U U U W V V V U V W W W W X W X Y Y Y Y W X Y X U U . . . . . . . . . . . . 
+| m l n n m n n n n m m n m n n ` _ b _ _ d ] ] ] ] ] \ \ [ \ [ \ \ [ \ \ \ Z Y X 
+| Y W U U U V W W V U U V W W W X X W W X X Y W W W X U U . . . . . . . . . . . . 
+| n m n n l l n n n m m n m n n ` _ a _ \ a ] ] ] ] ] ] \ \ \ [ \ \ \ \ \ \ Z Y Y 
+[47430.302 ms] peek, instructions 374261777, SD blocks read 21766
+| X Z W V U W W W W W W X X W W W V V V V V W W W W W W X W X X X W W X U U U U U 
+| W W X X X X Y Y Z [ O . . . k . . . . . . N . . . . j k j j j j j j j . . . . . 
+| W X W W V V V V W W W W X W W W W W V W W W W W W X X X X W W W W X X U U U V U 
+| W W W X X Y Y Y Z [ . . . . . . . . . . . . n . . k k j j j j j j j . . . . . . 
+| W X W W W W V V W W W W W W W W W W W W W W W W W X X X X W W W X X Y U U U V U 
+| W W W X X X Y Y Z . . . . . . . . . . . . N . . . . j j j k j k j j k . . . . . 
+| W X W W W W V V V W W W W W W W U W W W W W W W X X X X X W W W X Y Y W U U U W 
+| W W X X X Y Y Y Z . . . . . o . . . . . . . . . . O . j j j j j k k j . . . . . 
+| X X W W W W V V V W W W W W W U W W W W W V V W W W W W W W W W X Y Z W U U U W 
+| W X X X X Y Y Y . . . . . . O . . . . . N N . . . . . . j j j l . j j . . . . . 
+| X X W W W W V W W V W W W W W U W W W W W U U U V W W W W W W W X Y Y X U U U W 
+| W X Y X X X Y N . . . . . . o . . . . . N . . . O N l l k k l k k j k . . . . . 
+| Y X W W W W W W W W W V U W V V W V U W V V V V V W W W W W W X X Y Y Y U U U W 
+| W X X Y X Y Y . . . . . O . . . . . . . O o . . O N l k k k k j i l n . . . . . 
+| [ [ W W W W W W W W W U U V V W V V U V V W W W W W W W W X Y Y W Y X Y U U U W 
+| W X W X X X o . . . . . . . . . . . . . . . . . . N . k k k j i k o n . . . . . 
+| [ [ W W W W W W Y W W U U U W W V V U U V W W W W W W W X Y Y Y W X Y Y U U U W 
+| W X W W W X O . . . . . . . m . . . . . . . . . . . . j k j k k o o n . . . . . 
+| [ Z Z W W W W Y Y X V U U U V W V W U U U W W W W W W X X Y Y Y X W Y W U U U W 
+| W X X W W . O . . . . . . . . . . . . . o . . n . . . l j j k k o n n . . . . . 
+| \ Z Z Y W W X Y Y W V U U U U W V W V U U V W W W W W X W Y Y Y Y W X X U U U W 
+| W X X W W . O . . . . . . . . . . . . . . . . . . . . k l k j n n n n . . . . . 
+| \ Z Z Y X W Y Y Y W U U U U U V V W W U U U W W W W X X W W X X X W W X U U U W 
+| W X X Y . . O . . n . . . . . . . . . N . . . . . . . l j l o o k n m . . . . . 
+| \ \ Z Y Y Y Y Y Y W V U U U U U W W X U U U V W W W X X W W W W W V V W U U U V 
+[47683.812 ms] text   clocks 2574925824, instructions 376612704, SD blocks read 21774 written 7861
+[47987.522 ms] ---- screen
+| Timed 96 gametics in 582 realtics = 5.8 frames per second
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+end 48047.900 ms, clocks 2594586625, instructions 379243580, halted 0.0%, frames 3375, SDRAM errors 0 | SD commands 18204 blocks read 21833 written 7989 errors 0 shortest clock 37 ns high speed | 0.87 Mclk/s | CS base 000FFFF0 EIP 0000150F

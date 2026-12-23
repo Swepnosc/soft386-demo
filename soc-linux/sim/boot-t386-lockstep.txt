@@ -1,0 +1,132 @@
+Core: soc-linux/cpu-used (m386_front.v md5 efbc3c055bc0cb5db4260190371fd054, urom.hex md5 b662a252cc3157e7e1b512da1652cbf6), 2026-12-23, prefetch queue of 16 bytes, DIV and IDIV flags and POPA as on a 386EX, 2,000 words. BIOS md5 f6a2273e0595be6f5ed302309e189418.
+[lockstep] OK: 65398715 instructions agreed, 2719 interrupts, 0 restarts, 356288616 clocks (CPI 5.45), eip c014a5fb, 1.54 MHz
+Compared after every instruction: EIP, the general registers, EFLAGS, selectors, CR0, CR2, CR3; all RAM every 200,000 instructions. Flags that the 80386 manual leaves undefined are taken over from the core (undef() in lockstep.cpp).
+The same core with 29 address bits and LOCK (m386.v with PW=17, LOCK=1), boot to the shell and one typed command:
+[lockstep] OK: 36490949 instructions agreed, 826 interrupts, 0 restarts, 160046026 clocks (CPI 4.39), eip c0183f61, 1.39 MHz
+That the comparison notices a mistake in the core is tested by lockstep_test.sh, result in lockstep-test.txt.
+The cores before this one with the same comparator. The last two ran before a repair of the reference that they never needed (below):
+[lockstep] OK: 65125527 instructions agreed, 2722 interrupts, 0 restarts, 355745036 clocks (CPI 5.46), queue of 16 bytes, DIV and IDIV flags as on a 386EX, 2,006 words
+[lockstep] OK: 65322126 instructions agreed, 2708 interrupts, 0 restarts, 356236438 clocks (CPI 5.45), queue of 20 bytes, DIV flags as on a 386EX, 2,000 words
+[lockstep] OK: 65375469 instructions agreed, 2715 interrupts, 0 restarts, 359994712 clocks (CPI 5.51), queue of 20 bytes, 1,994 words
+The first run with a queue of 16 bytes stopped after 50,457,605 instructions at a mistake of the reference: an interrupt cut a REP string instruction that had come back from a page fault, and ref_rep_partial() in reflib.c had cleared RF although the instruction was not finished. Repaired there; the core has not been changed for it.
+
+Instruction count, clock (54 MHz) and text of every console line:
+1155	9849	
+10178	80162	m386 BIOS 0.1
+48608	307684	Memory 8192 KB OK
+58257	387373	Flash ID 0B4017
+71851	504562	Booting from flash disk
+550742	12065641	<32-bit code at 1 MB: decompressor>
+22146857	89286474	<kernel at C0000000>
+23469245	95393497	...................Linux version 3.2.97-m386 (root@vm) (gcc version 4.8.2 (Ubuntu 4.8.2-19ubuntu1) ) #1 Tue Dec 22 08:23:36 UTC 2026
+23499928	95550472	BIOS-provided physical RAM map:
+23553603	95825221	 BIOS-e820: 0000000000000000 - 00000000000a0000 (usable)
+23609090	96109257	 BIOS-e820: 00000000000f0000 - 0000000000100000 (reserved)
+23662766	96383977	 BIOS-e820: 0000000000100000 - 0000000000800000 (usable)
+23715493	96653863	Notice: NX (Execute Disable) protection missing in CPU!
+23755709	96857507	last_pfn = 0x800 max_arch_pfn = 0x100000
+23808424	97125811	init_memory_mapping: 0000000000000000-0000000000800000
+23837244	97271653	RAMDISK: 007e2000 - 00800000
+23858738	97381488	8MB LOWMEM available.
+23888476	97533570	  mapped low ram: 0 - 00800000
+23911800	97652780	  low ram: 0 - 00800000
+23928683	97739002	Zone PFN ranges:
+23963034	97914726	  Normal   0x00000010 -> 0x00000800
+23998287	98095050	Movable zone start PFN for each node
+24032633	98270746	early_node_map[2] active PFN ranges
+24063292	98427544	    0: 0x00000010 -> 0x000000a0
+24093980	98584489	    0: 0x00000100 -> 0x00000800
+24158940	98913526	Allocating PCI resources starting at 800000 (gap: 800000:ff800000)
+24229847	99275376	Built 1 zonelists in Zone order, mobility grouping off.  Total pages: 1920
+24269713	99479372	Kernel command line: console=ttyS0,115200
+24316955	99721133	PID hash table entries: 32 (order: -5, 128 bytes)
+24374280	100014573	Dentry cache hash table entries: 1024 (order: 0, 4096 bytes)
+24430693	100303327	Inode-cache hash table entries: 1024 (order: 0, 4096 bytes)
+24449400	100398894	Initializing CPU#0
+24541661	100871311	Memory: 6452k/8192k available (607k kernel code, 1292k reserved, 154k data, 112k init, 0k highmem)
+24570494	101018764	virtual kernel memory layout:
+24617711	101260408	    fixmap  : 0xfffe4000 - 0xfffff000   ( 108 kB)
+24664924	101502021	    vmalloc : 0xc1000000 - 0xfffe2000   (1007 MB)
+24712138	101743635	    lowmem  : 0xc0000000 - 0xc0800000   (   8 MB)
+24759349	101985249	      .init : 0xc01bf000 - 0xc01db000   ( 112 kB)
+24806564	102226863	      .data : 0xc0197ced - 0xc01be6f0   ( 154 kB)
+24853777	102468477	      .text : 0xc0100000 - 0xc0197ced   ( 607 kB)
+24924890	102832583	Checking if this processor honours the WP bit even in supervisor mode...No.
+24949136	102956539	NR_IRQS:16 nr_irqs:16 16
+24975039	103087469	console [ttyS0] enabled
+26334393	109195641	Calibrating delay loop... 11.72 BogoMIPS (lpj=58624)
+26371428	109382938	pid_max: default: 4096 minimum: 301
+26420220	109621564	Mount-cache hash table entries: 512
+26529047	110148972	CPU: 386
+26573393	112315939	Checking 'hlt' instruction... OK.
+26605299	112473529	Checking for popad bug... OK.
+26951669	114166673	Performance Events: 
+26980335	114309584	Switching to clocksource pit
+27137236	115087044	Unpacking initramfs...
+33229518	142086521	Freeing initrd memory: 120k freed
+33320315	142682983	platform rtc_cmos: registered platform RTC device (no PNP device found)
+33498277	143532016	Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled
+33570371	143890203	serial8250: ttyS0 at I/O 0x3f8 (irq = 4) is a 16450
+33753208	144656061	Freeing unused kernel memory: 112k freed
+33840643	145298514	<first user instruction>
+34090456	146779229	
+34137636	147012991	== m386 Linux machine ==
+34330674	148140758	Linux (none) 3.2.97-m386 #1 Tue Dec 22 08:23:36 UTC 2026 i386
+34822094	150990145	cpu family: 3
+34849507	151147939	model: 0
+34873610	151273038	model name: 386
+34897473	151396819	fdiv_bug: yes
+34927647	151560795	wp: no
+34953047	151691402	bogomips: 11.72
+35247113	153267445	              total        used        free      shared  buff/cache   available
+35440894	154220922	Mem:           6684         308        6092           0         284           0
+35498926	154499216	-/+ buffers/cache:          308        6376
+35553210	154753399	Swap:             0           0           0
+35759629	155943451	           CPU0       
+35805680	156161832	  0:         98    XT-PIC-XT-PIC    timer
+35852036	156377958	  2:          0    XT-PIC-XT-PIC    cascade
+35898940	156597863	  4:        369    XT-PIC-XT-PIC    serial
+35943899	156806542	NMI:          0   Non-maskable interrupts
+35961311	156887729	ERR:          0
+36017974	157184187	== shell ==
+36132492	157884303	
+36134288	157894146	
+36205646	158232265	BusyBox v1.36.1 (2026-12-22 07:55:17 UTC) built-in shell (ash)
+36207227	158241640	
+36269863	158558578	/bin/sh: can't access tty; job control turned off
+37070348	163734806	# i=0; while [ $i -lt 4 ]; do md5sum /bin/busybox; ls -l /proc | wc -l; i=$((i+1
+37875015	168961221	)); done; ps; free; hexdump -C /bin/busybox | head -n 3; cat /proc/interrupts; s
+38204921	171112720	leep 1; uptime; echo end$((1+1))
+41263560	185834972	5c352a6a72037f514aa23d383d57e2bf  /bin/busybox
+42767093	193631483	44
+45815670	208266986	5c352a6a72037f514aa23d383d57e2bf  /bin/busybox
+47243804	215572184	44
+50321206	230392874	5c352a6a72037f514aa23d383d57e2bf  /bin/busybox
+51793887	237935409	44
+54842252	252589076	5c352a6a72037f514aa23d383d57e2bf  /bin/busybox
+56298789	260032293	44
+56747968	262383510	    1 0          352 S    /bin/sh
+56909113	263143010	    2 0            0 SW   [kthreadd]
+57018397	263675341	    3 0            0 SW   [ksoftirqd/0]
+57126457	264202573	    4 0            0 SW   [kworker/0:0]
+57235760	264734258	    5 0            0 SW   [kworker/u:0]
+57361396	265328816	    6 0            0 SW<  [khelper]
+57466951	265847611	    7 0            0 SW   [sync_supers]
+57572993	266368339	    8 0            0 SW   [bdi-default]
+57675176	266869643	    9 0            0 SW   [kswapd0]
+57781310	267392012	   10 0            0 SW   [kworker/0:1]
+57880020	267875914	   29 0          352 R    ps
+58164551	269423070	              total        used        free      shared  buff/cache   available
+58358604	270385454	Mem:           6684         316        6084           0         284           0
+58416802	270661580	-/+ buffers/cache:          316        6368
+58471342	270916934	Swap:             0           0           0
+61552170	285337132	00000000  7f 45 4c 46 01 01 01 00  00 00 00 00 00 00 00 00  |.ELF............|
+61705803	286058224	00000010  02 00 03 00 01 00 00 00  b2 84 04 08 34 00 00 00  |............4...|
+61793557	286475410	00000020  50 11 03 00 00 00 00 00  34 00 20 00 05 00 28 00  |P.......4. ...(.|
+64631210	299463303	           CPU0       
+64674974	299666948	  0:        364    XT-PIC-XT-PIC    timer
+64724210	299899802	  2:          0    XT-PIC-XT-PIC    cascade
+64769883	300109951	  4:       2009    XT-PIC-XT-PIC    serial
+64815286	300324963	NMI:          0   Non-maskable interrupts
+64832987	300408020	ERR:          0
+65353485	356053565	 00:00:04 up 0 min,  load average: 0.00, 0.00, 0.00

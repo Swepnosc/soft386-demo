@@ -1,0 +1,83 @@
+
+m386 BIOS 0.1
+Memory 8192 KB OK
+Flash ID 0B4017
+Booting from flash disk
+...................Linux version 3.2.97-m386 (root@vm) (gcc version 4.8.2 (Ubuntu 4.8.2-19ubuntu1) ) #1 Tue Dec 22 08:23:36 UTC 2026
+BIOS-provided physical RAM map:
+ BIOS-e820: 0000000000000000 - 00000000000a0000 (usable)
+ BIOS-e820: 00000000000f0000 - 0000000000100000 (reserved)
+ BIOS-e820: 0000000000100000 - 0000000000800000 (usable)
+Notice: NX (Execute Disable) protection missing in CPU!
+last_pfn = 0x800 max_arch_pfn = 0x100000
+init_memory_mapping: 0000000000000000-0000000000800000
+RAMDISK: 007e2000 - 00800000
+8MB LOWMEM available.
+  mapped low ram: 0 - 00800000
+  low ram: 0 - 00800000
+Zone PFN ranges:
+  Normal   0x00000010 -> 0x00000800
+Movable zone start PFN for each node
+early_node_map[2] active PFN ranges
+    0: 0x00000010 -> 0x000000a0
+    0: 0x00000100 -> 0x00000800
+Allocating PCI resources starting at 800000 (gap: 800000:ff800000)
+Built 1 zonelists in Zone order, mobility grouping off.  Total pages: 1920
+Kernel command line: console=ttyS0,115200
+PID hash table entries: 32 (order: -5, 128 bytes)
+Dentry cache hash table entries: 1024 (order: 0, 4096 bytes)
+Inode-cache hash table entries: 1024 (order: 0, 4096 bytes)
+Initializing CPU#0
+Memory: 6452k/8192k available (607k kernel code, 1292k reserved, 154k data, 112k init, 0k highmem)
+virtual kernel memory layout:
+    fixmap  : 0xfffe4000 - 0xfffff000   ( 108 kB)
+    vmalloc : 0xc1000000 - 0xfffe2000   (1007 MB)
+    lowmem  : 0xc0000000 - 0xc0800000   (   8 MB)
+      .init : 0xc01bf000 - 0xc01db000   ( 112 kB)
+      .data : 0xc0197ced - 0xc01be6f0   ( 154 kB)
+      .text : 0xc0100000 - 0xc0197ced   ( 607 kB)
+Checking if this processor honours the WP bit even in supervisor mode...No.
+NR_IRQS:16 nr_irqs:16 16
+console [ttyS0] enabled
+Calibrating delay loop... 8.76 BogoMIPS (lpj=43840)
+pid_max: default: 4096 minimum: 301
+Mount-cache hash table entries: 512
+CPU: 386
+Checking 'hlt' instruction... OK.
+Checking for popad bug... OK.
+Performance Events: 
+Switching to clocksource pit
+Unpacking initramfs...
+Freeing initrd memory: 120k freed
+platform rtc_cmos: registered platform RTC device (no PNP device found)
+Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled
+serial8250: ttyS0 at I/O 0x3f8 (irq = 4) is a 16450
+Freeing unused kernel memory: 112k freed
+
+== m386 Linux machine ==
+Linux (none) 3.2.97-m386 #1 Tue Dec 22 08:23:36 UTC 2026 i386
+cpu family	: 3
+model		: 0
+model name	: 386
+fdiv_bug	: yes
+wp		: no
+bogomips	: 8.76
+              total        used        free      shared  buff/cache   available
+Mem:           6684         292        6108           0         284           0
+-/+ buffers/cache:          292        6392
+Swap:             0           0           0
+           CPU0       
+  0:        122    XT-PIC-XT-PIC    timer
+  2:          0    XT-PIC-XT-PIC    cascade
+  4:        432    XT-PIC-XT-PIC    serial
+NMI:          0   Non-maskable interrupts
+ERR:          0
+== shell ==
+
+
+BusyBox v1.36.1 (2026-12-22 07:55:17 UTC) built-in shell (ash)
+
+/bin/sh: can't access tty; job control turned off
+# echo done $((6*7))
+done 42
+[refemu] 36242669 instructions, 4.060 s machine time (0.033 s halted), stop=0, #UD on newer opcodes 0 (last at 00000000)

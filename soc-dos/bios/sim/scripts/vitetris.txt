@@ -1,0 +1,11 @@
+wait C:\>
+type cd \\vitetris\rtetris\r
+wait 1-Player
+sleep 100
+type \r
+sleep 700
+type \r
+sleep 1500
+shot tet3
+text
+quit

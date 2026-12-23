@@ -1,0 +1,38 @@
+[    0.000 ms] POST 00
+[    0.009 ms] POST 01
+[    4.501 ms] POST 02
+[   53.477 ms] POST 03
+[   53.479 ms] POST 10
+[   53.619 ms] POST 11
+[   56.284 ms] POST 12
+[   57.169 ms] POST 13
+[   60.502 ms] POST 14
+[   61.033 ms] POST 15
+[ 1096.818 ms] ---- screen
+| System memory found at c000-ffff, region might be in use
+| Jemm386 loaded
+| Kernel: allocated 46 Diskbuffers = 24472 Bytes in HMA
+| 
+| FreeCom version 0.86 - WATCOMC - XMS_Swap [Dec 30 2024 22:10:51]
+| C:\>mem
+| 
+| Memory Type         Total      Used       Free
+| ----------------  --------   --------   --------
+| Conventional          640K        21K       619K
+| Upper                  64K         1K        63K
+| Reserved              320K       320K         0K
+| Extended (XMS)      6,912K       383K     6,529K
+| ----------------  --------   --------   --------
+| Total memory        7,936K       725K     7,211K
+| 
+| Total under 1 MB      704K        22K       682K
+| 
+| Total Expanded (EMS)                7,216K (7,389,184 bytes)
+| Free Expanded (EMS)                 6,544K (6,701,056 bytes)
+| 
+| Largest executable program size       619K (633,616 bytes)
+| Largest free upper memory block        36K ( 36,912 bytes)
+| FreeDOS is resident in the high memory area.
+| C:\>
+[ 1632.332 ms] tetris under jemm386   clocks 88145920, instructions 10342047, SD blocks read 1126 written 1
+end 1752.785 ms, clocks 94650369, instructions 10863612, halted 0.0%, frames 120, SDRAM errors 0 | SD commands 374 blocks read 1126 written 1 errors 0 shortest clock 37 ns high speed | 0.99 Mclk/s | CS base 000D0660 EIP 000018E3

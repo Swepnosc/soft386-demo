@@ -1,0 +1,117 @@
+
+m386 BIOS 0.1
+Memory 8192 KB OK
+Flash ID 0B4017
+Booting from flash disk
+...................Linux version 3.2.97-m386 (root@vm) (gcc version 4.8.2 (Ubuntu 4.8.2-19ubuntu1) ) #1 Tue Dec 22 08:23:36 UTC 2026
+BIOS-provided physical RAM map:
+ BIOS-e820: 0000000000000000 - 00000000000a0000 (usable)
+ BIOS-e820: 00000000000f0000 - 0000000000100000 (reserved)
+ BIOS-e820: 0000000000100000 - 0000000000800000 (usable)
+Notice: NX (Execute Disable) protection missing in CPU!
+last_pfn = 0x800 max_arch_pfn = 0x100000
+init_memory_mapping: 0000000000000000-0000000000800000
+RAMDISK: 007e2000 - 00800000
+8MB LOWMEM available.
+  mapped low ram: 0 - 00800000
+  low ram: 0 - 00800000
+Zone PFN ranges:
+  Normal   0x00000010 -> 0x00000800
+Movable zone start PFN for each node
+early_node_map[2] active PFN ranges
+    0: 0x00000010 -> 0x000000a0
+    0: 0x00000100 -> 0x00000800
+Allocating PCI resources starting at 800000 (gap: 800000:ff800000)
+Built 1 zonelists in Zone order, mobility grouping off.  Total pages: 1920
+Kernel command line: console=ttyS0,115200
+PID hash table entries: 32 (order: -5, 128 bytes)
+Dentry cache hash table entries: 1024 (order: 0, 4096 bytes)
+Inode-cache hash table entries: 1024 (order: 0, 4096 bytes)
+Initializing CPU#0
+Memory: 6452k/8192k available (607k kernel code, 1292k reserved, 154k data, 112k init, 0k highmem)
+virtual kernel memory layout:
+    fixmap  : 0xfffe4000 - 0xfffff000   ( 108 kB)
+    vmalloc : 0xc1000000 - 0xfffe2000   (1007 MB)
+    lowmem  : 0xc0000000 - 0xc0800000   (   8 MB)
+      .init : 0xc01bf000 - 0xc01db000   ( 112 kB)
+      .data : 0xc0197ced - 0xc01be6f0   ( 154 kB)
+      .text : 0xc0100000 - 0xc0197ced   ( 607 kB)
+Checking if this processor honours the WP bit even in supervisor mode...No.
+NR_IRQS:16 nr_irqs:16 16
+console [ttyS0] enabled
+Calibrating delay loop... 11.72 BogoMIPS (lpj=58624)
+pid_max: default: 4096 minimum: 301
+Mount-cache hash table entries: 512
+CPU: 386
+Checking 'hlt' instruction... OK.
+Checking for popad bug... OK.
+Performance Events: 
+Switching to clocksource pit
+Unpacking initramfs...
+Freeing initrd memory: 120k freed
+platform rtc_cmos: registered platform RTC device (no PNP device found)
+Serial: 8250/16550 driver, 1 ports, IRQ sharing disabled
+serial8250: ttyS0 at I/O 0x3f8 (irq = 4) is a 16450
+Freeing unused kernel memory: 112k freed
+
+== m386 Linux machine ==
+Linux (none) 3.2.97-m386 #1 Tue Dec 22 08:23:36 UTC 2026 i386
+cpu family	: 3
+model		: 0
+model name	: 386
+fdiv_bug	: yes
+wp		: no
+bogomips	: 11.72
+              total        used        free      shared  buff/cache   available
+Mem:           6684         308        6092           0         284           0
+-/+ buffers/cache:          308        6376
+Swap:             0           0           0
+           CPU0       
+  0:         98    XT-PIC-XT-PIC    timer
+  2:          0    XT-PIC-XT-PIC    cascade
+  4:        369    XT-PIC-XT-PIC    serial
+NMI:          0   Non-maskable interrupts
+ERR:          0
+== shell ==
+
+
+BusyBox v1.36.1 (2026-12-22 07:55:17 UTC) built-in shell (ash)
+
+/bin/sh: can't access tty; job control turned off
+# i=0; while [ $i -lt 4 ]; do md5sum /bin/busybox; ls -l /proc | wc -l; i=$((i+1
+)); done; ps; free; hexdump -C /bin/busybox | head -n 3; cat /proc/interrupts; s
+leep 1; uptime; echo end$((1+1))
+5c352a6a72037f514aa23d383d57e2bf  /bin/busybox
+44
+5c352a6a72037f514aa23d383d57e2bf  /bin/busybox
+44
+5c352a6a72037f514aa23d383d57e2bf  /bin/busybox
+44
+5c352a6a72037f514aa23d383d57e2bf  /bin/busybox
+44
+    1 0          352 S    /bin/sh
+    2 0            0 SW   [kthreadd]
+    3 0            0 SW   [ksoftirqd/0]
+    4 0            0 SW   [kworker/0:0]
+    5 0            0 SW   [kworker/u:0]
+    6 0            0 SW<  [khelper]
+    7 0            0 SW   [sync_supers]
+    8 0            0 SW   [bdi-default]
+    9 0            0 SW   [kswapd0]
+   10 0            0 SW   [kworker/0:1]
+   29 0          352 R    ps
+              total        used        free      shared  buff/cache   available
+Mem:           6684         316        6084           0         284           0
+-/+ buffers/cache:          316        6368
+Swap:             0           0           0
+00000000  7f 45 4c 46 01 01 01 00  00 00 00 00 00 00 00 00  |.ELF............|
+00000010  02 00 03 00 01 00 00 00  b2 84 04 08 34 00 00 00  |............4...|
+00000020  50 11 03 00 00 00 00 00  34 00 20 00 05 00 28 00  |P.......4. ...(.|
+           CPU0       
+  0:        364    XT-PIC-XT-PIC    timer
+  2:          0    XT-PIC-XT-PIC    cascade
+  4:       2009    XT-PIC-XT-PIC    serial
+NMI:          0   Non-maskable interrupts
+ERR:          0
+ 00:00:04 up 0 min,  load average: 0.00, 0.00, 0.00
+end2

@@ -1,0 +1,11 @@
+soc-linux/sim/lockstep_test.sh, 2026-12-23, core of soc-linux/cpu-used with urom.hex md5 b662a252cc3157e7e1b512da1652cbf6 (2,000 words). Simulation.
+
+With the present lockstep.cpp and reflib.c:
+none       ok, 5447325 instructions agreed, 5 interrupts, 0 restarts, 30000000 clocks (CPI 5.51), eip 001ed1de, 1.94 MHz
+flag       ok, FIRST DIFFERENCE after 553076 instructions, clock 13386669: flags (RTL xor reference = 811)
+register   ok, FIRST DIFFERENCE after 553076 instructions, clock 13386669: eax
+
+The same script with an earlier lockstep.cpp, where the comparison stood behind a comment. Neither mistake was noticed, the second one although the boot went astray:
+none       ok, 5447325 instructions agreed, 5 interrupts, 0 restarts, 30000000 clocks (CPI 5.51), eip 001ed1de, 1.47 MHz
+flag       FAIL, not noticed: [lockstep] OK: 5447325 instructions agreed, 5 interrupts, 0 restarts, 30000000 clocks (CPI 5.51), eip 001ed1de, 1.59 MHz
+register   FAIL, not noticed: [lockstep] OK: 553938 instructions agreed, 5 interrupts, 0 restarts, 30000000 clocks (CPI 54.16), eip 001ecbff, 1.75 MHz

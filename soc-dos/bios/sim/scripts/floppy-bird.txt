@@ -1,0 +1,20 @@
+wait C:\>
+type cd \flpybird\rflpybird\r
+waitgfx
+sleep 250
+shot flpy1
+sleep 1000
+key space
+sleep 200
+key space
+sleep 250
+shot flpy2
+sleep 200
+key space
+sleep 150
+shot flpy3
+sleep 100
+key esc
+sleep 300
+text
+quit

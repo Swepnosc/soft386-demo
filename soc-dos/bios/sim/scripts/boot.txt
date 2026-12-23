@@ -1,0 +1,34 @@
+wait FreeDOS kernel
+mark kernel banner
+wait C: HD1
+mark partition found
+wait HimemX
+mark HIMEMX
+wait UMBM
+mark UMBM
+wait Diskbuffers
+mark buffers in HMA
+wait FreeCom
+mark FreeCOM
+wait C:\>
+mark prompt
+sleep 30
+type ver\r
+sleep 250
+type mem\r
+wait FreeDOS is resident
+sleep 80
+shot boot1
+text
+type dir\r
+sleep 300
+shot boot2
+type selftest\r
+wait press a key
+type a
+wait End of
+sleep 50
+shot boot3
+text
+mark end
+quit

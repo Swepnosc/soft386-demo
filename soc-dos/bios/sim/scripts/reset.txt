@@ -1,0 +1,10 @@
+wait C:\>
+key ctrl down
+key alt down
+key del
+key alt up
+key ctrl up
+sleep 200
+wait C:\>
+mark second prompt
+quit

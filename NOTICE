@@ -1,0 +1,23 @@
+soft386-demo
+Copyright 2026 Swepnosc
+
+Licensed under the Apache License, Version 2.0 (see LICENSE), as far as
+copyright exists in this material. Almost all of it was written by an AI:
+read AI-DISCLAIMER.md.
+
+The license covers the work made for this project: RTL, microcode, BIOS and
+boot code, tests, scripts and documents. It does not cover:
+
+- soc-dos/bios/src/font8.bin, font14.bin, font16.bin: public-domain fonts from
+  Joseph Gil's fntcol16, taken from the source of the LGPL'd VGABios.
+- soc-dos/bios/result/licenses/: license texts of the FreeDOS programs seen in
+  the logs and pictures of soc-dos/bios/result/. The programs and games shown
+  there belong to their own projects.
+- RTL and software that the scripts download at build time (for example
+  opl2_fpga, tang20k-pcxt, Linux, BusyBox, uClibc-ng, FreeDOS). None of it is
+  in this repository, and each keeps its own license. A bitstream or disk
+  image built with it has to meet those licenses too.
+
+soc-dos/rtl/dvga.v is covered, with one thing to know: it is new code, but its
+behavior was worked out and checked against vga.sv of tang20k-pcxt
+(GPL-3.0), whose source was read for this. No code was copied from it.

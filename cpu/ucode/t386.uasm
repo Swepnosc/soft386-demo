@@ -1,0 +1,2034 @@
+# t386.uasm : microcode of the t386 core. Written for this core; no Intel microcode was used.
+# Names and numbers of fields, registers and operations are in t386.def, the language is described in uasm-lang.md.
+# One line is one 72-bit word. Everything on a line happens together: right sides and conditions see the state before the line.
+%notation assign
+
+# ================================================================ macros
+# %define: operations inside a line. %macro: lines of their own.
+%define push(x)     ss:[esp - width] = {x}; esp.ss = addr
+%define pusht(x)    ss:[t6 - width] = {x}; t6.ss = addr         # push through T6, so that ESP changes only when nothing can fault any more
+%define pushn(x)    nss:[t6 - width] = {x}; t6.nss = addr       # same, on the stack that is being built (the present one outside a change of level)
+%define top         mdr = ss:[esp]; t6.ss = esp + size          # load the top of stack, T6 = new ESP
+%define settop      esp.ss = A(t6)
+%define both(x)     A.d = {x}; B = {x}                          # for the tests of the next line
+%define seldesc     A = t0; B = t4                              # selector and descriptor, for the tests of the next line
+%define cpl3        cpl_dpl.d(-1)
+%define next_di     edi.a = edi + step
+%define next_si     esi.a = esi + step
+
+%macro popt(r, f=mov)                                           # pop through T6
+mdr = ss:[t6]; t6.ss = t6 + size
+{r}.d = {f}(mdr)
+%end
+%macro notnull                                                  # T0 is a selector that must not be null
+both(t0)
+if null(A):
+    xs.d = 0; goto gpsel
+%end
+%macro farjump                                                  # real mode and V86: to T0:T1
+cs.d = t0; seg[cs] = real(t0)
+jump.d(t1); end
+%end
+%macro insn_sel(name, to)                                       # instruction with a selector operand: to T0
+insn {name}
+    .r  t0.d = zx16(rm); goto {to}
+    .m  mdr.w = [modrm]
+        t0.d = mdr; goto {to}
+%end
+
+# XN, the state of event delivery
+%set EXT     1          # external event: bit 0 of the error code
+%set CONTRIB 2          # contributory fault
+%set PAGE    4          # page fault
+%set DOUBLE  8          # double fault
+%set FAULT   16         # push RF
+%set SOFT    32         # software INT
+# T7 in a task switch
+%set OLDFREE 1          # clear the old busy bit (JMP, IRET)
+%set NEST    2          # back link and NT (CALL, INT)
+%set RETURN  4          # IRET
+%set PUSHERR 8          # push the error code
+
+# ================================================================ reset, idle, faults
+reset:  zero.d = 0
+        eax.d = 0
+        xn.d = 0
+        xc.d = 13
+        t0.d = -1
+        %for i in 0..6
+        seg[{i}] = realfull(zero)
+        %end
+        shifter.d = t0 >> 22
+        t1.d = shifted
+        seg[idt] = raw(zero, t1)                # IDT limit 3FF
+        t1.d = 3
+        shifter.d = t1 << 8
+        edx.d = shifted
+        edx.d = edx | 8                         # DX = 0308h
+        t1.d = -16
+        t2.d = zx16(t1)                         # EIP = FFF0h
+        shifter.d = t1 << 8
+        t1.d = shifted
+        cs.d = zx16(t1)
+        t0.w = zero
+        t3.d = -1
+        t3.d = zx16(t3)
+        seg[cs] = raw(t0, t3)
+        jump.d(t2); end
+idle:   end
+shut:   shutdown; goto shut
+
+# page fault, data side and fetch side
+v_pf:   cr2.d = fault_lin
+        xe.d = fault_code
+        goto pf
+v_ipf:  t0.d = fetch_lin
+        t1.d = seg[cs].base
+        t0.d = t0 - t1
+        t1.d = seg[cs].limit
+        tst.d = t1 - t0
+        unless tst.c:                           # the CS limit is looked at before the page
+            cr2.d = fetch_lin
+            xe.d = fetch_code
+            goto pf
+        else goto gp0
+pf:     xv.d = 14
+        t7.d, tst = xn & {DOUBLE + PAGE}
+        if tst.z:
+            xn.d = {FAULT + PAGE + EXT}; goto flt
+        else goto dfq
+
+# segment faults: #SS or #GP with the EXT bit only, selector faults with the selector
+v_gp:   if stackfault goto ss0 else gp0
+gp0:    xv.d = 13; goto e0
+ss0:    xv.d = 12; goto e0
+e0:     xe.d = xn & {EXT}; goto exc_c
+v_dt:   goto gpsel
+gpsel:  xv.d = xc; goto esel
+npsel:  xv.d = 11; goto esel
+sssel:  xv.d = 12; goto esel
+esel:   xe.d = xn & {EXT}
+        xe.d = xe | xs; goto exc_c
+exc_c:  t7.d, tst = xn & {DOUBLE + PAGE + CONTRIB}
+        if tst.z:
+            xn.d = {FAULT + CONTRIB + EXT}; goto flt
+        else goto dfq
+dfq:    t7.d = xn
+        unless B & {DOUBLE}:
+            xv.d = 8
+            xe.d = 0
+            xn.d = {FAULT + DOUBLE + EXT}; goto flt
+        else goto shut
+ud:     xv.d = 6; goto exc_b
+nm:     xv.d = 7; goto exc_b
+br5:    xv.d = 5; goto exc_b
+de:     xv.d = 0
+        xe.d = 0; goto exc_de
+exc_de: xe.d = -1                               # contributory, no error code
+        xn.d = {FAULT + CONTRIB + EXT}; goto flt
+exc_b:  xe.d = -1
+        xn.d = {FAULT + EXT}; goto flt
+flt:    xc.d = 13
+        t5.d = start
+        goto deliver
+
+# events between instructions
+v_int:  B = event
+        if B[1]:                                # INTR
+            mdr.b = inta[zero]
+            xv.d = zx8(mdr); goto ev1
+        else:
+            B = event
+            if B[0]:                            # NMI
+                xv.d = 2; goto ev1
+            else:                               # debug: BS, BD and B0-B3 join DR6
+                t1.d = seg[dr67].base
+                t0.d = t1 | event_dr6
+                seg[dr67].d = raw(t0, seg[dr67].limit)
+                xv.d = 1; goto ev1
+ev1:    xe.d = -1
+        xn.d = {EXT}
+        t5.d = start
+        goto deliver
+
+# ================================================================ event delivery: XV vector, XE error code (-1 none), XN state, T5 return EIP
+deliver:
+        entered
+        if pe goto dl_pm else dl_rm
+dl_rm:  t1.d = xv + xv
+        t1.d = t1 + t1
+        xs.d = 0
+        mdr.d = idt:[t1]
+        t2.d = mdr
+        opsize16
+        mdr.w = idt:[t1 + 2]
+        t3.d = mdr
+        t6.d = esp
+        pushn(eflags)
+        pushn(cs)
+        pushn(t5)
+        esp.d = t6
+        cli
+        tfrf_clr
+        xn.d = 0
+        cs.d = t3; seg[cs] = real(t3)
+        jump.w(t2); end
+dl_pm:  t1.d = xv + xv
+        t1.d = t1 + t1
+        t1.d = t1 + t1
+        xs.d = t1 | 2
+        mdr.d = idt:[t1 + 4]
+        t7.d = mdr
+        mdr.w = idt:[t1 + 2]
+        t0.d = mdr
+        mdr.w = idt:[t1 + 0]
+        t1.d = t7
+        t1.w = mdr
+        B.d = xn
+        if B & {SOFT}:
+            A.d = zero; B = t7
+            if dpl(B) >= max(cpl, rpl(A)) goto dg_t else gpsel          # INT n: gate DPL >= CPL
+        else goto dg_t
+dg_t:   B.d = t7
+        B = t7; unless intgate(B):
+            B.d = t7
+            B = t7; unless taskgate(B) goto gpsel
+            if present(B) goto tk_int else npsel
+        B = t7; unless present(B) goto npsel
+        unless is32(B):
+            t1.d = zx16(t1); goto dg_cs
+        else goto dg_cs
+dg_cs:  notnull
+        call tgtcs
+        if vm:                                  # out of V86: a handler that is not conforming, in ring 0
+            B.d = t4
+            B = t4; if B[10] goto gpsel
+            B = t4; if B[14] goto gpsel
+            if B[13] goto gpsel else dl_inner
+        B.d = t4
+        if samelevel(B) goto dl_same else dl_inner
+
+# code segment named by a gate (T0, offset T1, gate T7): checked, accessed, operand size from the gate
+proc tgtcs(t0, t1, t7, xv) -> t3 t4 xs ; uses t2 ti tmp
+        call rdesc
+        B = t4; unless code(B) goto gpsel
+        B = t4; unless dpl(B) <= cpl goto gpsel
+        unless samelevel(B):
+            B.d = xv
+            if B[31] goto gpsel else tg2        # a JMP (XV < 0) stays on its level
+        else goto tg2
+tg2:    B.d = t4
+        unless present(B) goto npsel
+        call acc
+        call eipchk
+        opsize_gate.d(t7); ret
+
+dl_same:
+        t6.d = esp
+        call pshfr
+        esp.d = t6
+        B.d = t7
+        unless B[8]:                            # interrupt gate
+            cli; goto dl_end
+        else goto dl_end
+dl_end: trapclr
+        xn.d = 0; goto cscom
+proc pshfr(t5, t6, xe, xn) -> t6                # flags, CS, T5 and the error code
+        B.d = xn
+        if B & {FAULT}:
+            pushn(eflags_rf); goto pshf2
+        else:
+            pushn(eflags); goto pshf2
+pshf2:  pushn(cs)
+        pushn(t5)
+        B.d = xe
+        if B[31]:
+            ret
+        else:
+            pushn(xe); ret
+dl_inner:
+        call newstk
+        if vm:
+            pushn(gs)
+            pushn(fs)
+            pushn(ds)
+            pushn(es); goto dl_in2
+        else goto dl_in2
+dl_in2: pushn(ss)
+        pushn(esp)
+        call pshfr
+        call cominner
+        if vm:
+            t5.d = -1
+            %for s in es, ds, fs, gs
+            seg[{s}].d = desc(zero, t5)
+            {s}.d = zero
+            %end
+            goto dl_in3
+        goto dl_in3
+dl_in3: B.d = t7
+        unless B[8]:
+            cli; goto dl_end
+        else goto dl_end
+
+# commit an inner stack: XV selector, T6 stack pointer; the CS descriptor comes back from the scratch entry
+proc cominner(t6, xv, tmp) -> t3 t4 ss esp
+        cpl_rpl.d(xv)
+        nss_commit
+        ss.d = xv
+        esp.d = t6
+        t4.d = seg[tmp].base
+        t3.d = seg[tmp].limit; ret
+# load CS from T0 (selector) and T3, T4 (descriptor) and jump to T1
+cscom:  t0.d = t0 & -4
+        t0.d = t0 | cpl
+        seg[cs].d = desc(t4, t3)
+        cs.d = t0
+        jump.d(t1); end
+
+# ---------------------------------------------------------------- shared pieces
+# descriptor of selector T0 to T3 (low) and T4 (high), T2 = offset in the table, XS = selector for error codes
+proc rdesc(t0) -> t2 t3 t4 xs ti A B
+        table.d(t0)
+        xs.d = t0 & -4
+        t2.d = t0 & -8
+        mdr.d = dt:[t2 + 0]
+        t3.d = mdr
+        mdr.d = dt:[t2 + 4]
+        t4.d = mdr; A = t0; ret
+proc acc(t2, t4, xs, ti)                        # set the accessed bit
+        B.d = t4
+        if accessed(B):
+            ret
+        else:
+            mdr.b = lock dt:[t2 + 5]
+            dt:[ea].b = mdr | 1; ret
+proc eipchk(t1, t3, t4) ; uses t2 tmp           # T1 within the new CS limit
+        seg[tmp].d = desc(t4, t3)
+        t2.d = seg[tmp].limit
+        goto lim2
+proc limck(t1) ; uses t2                        # T1 within the current CS limit
+        t2.d = seg[cs].limit
+        goto lim2
+proc lim2(t1, t2)                               # T1 within the limit T2
+        tst.d = t2 - t1
+        unless tst.c:
+            ret
+        else goto gp0
+
+# stack of the inner level named by the CS descriptor T4: checks it, leaves XV = SS, T6 = ESP, new-stack cache loaded, CS descriptor in seg[tmp]
+proc newstk(t0, t1, t3, t4) -> t0 t6 xv tmp ; uses t2 t3 t4 xs xc ti tmp2
+        seg[tmp].d = raw(t4, t3)
+        seg[tmp2].d = raw(t0, t1)
+        xs.d = tr & -4
+        xc.d = 10                               # faults up to the stack segment itself are #TS
+        B.d = seg[tss].attr
+        if is32(B):
+            B.d = t4
+            if B[14]:                           # DPL 2, 1, 0
+                t2.d = 20; goto ns32
+            else:
+                B.d = t4
+                if B[13]:
+                    t2.d = 12; goto ns32
+                else:
+                    t2.d = 4; goto ns32
+        else:
+            B.d = t4
+            if B[14]:
+                t2.d = 10; goto ns16
+            else:
+                B.d = t4
+                if B[13]:
+                    t2.d = 6; goto ns16
+                else:
+                    t2.d = 2; goto ns16
+ns16:   mdr.w = tss:[t2 + 0]
+        t6.d = mdr
+        mdr.w = tss:[t2 + 2]
+        t0.d = mdr; goto ns2
+ns32:   mdr.d = tss:[t2 + 0]
+        t6.d = mdr
+        mdr.w = tss:[t2 + 4]
+        t0.d = mdr; goto ns2
+ns2:    notnull
+        call rdesc
+        A.d = t0; B = seg[tmp].base
+        unless rpl(A) == dpl(B) goto gpsel
+        A.d = t4; B = seg[tmp].base
+        unless dpl(A) == dpl(B) goto gpsel
+        B.d = t4
+        B = t4; unless wdata(B) goto gpsel
+        unless present(B) goto sssel
+        call acc
+        nss_begin
+        seg[nss].d = desc(t4, t3)
+        xc.d = 13
+        xv.d = t0
+        t0.d = seg[tmp2].base; ret
+
+# ================================================================ INT, INT3, INTO, ICEBP, IRET, RETF
+%macro soft(v)
+xv.d = {v}
+xe.d = -1
+xn.d = {SOFT}
+t5.d = next; goto deliver
+%end
+insn intn
+    soft(imm)
+insn int3
+    soft(3)
+insn into
+    B.d = eflags
+    if B[11]:
+        soft(4)
+    else:
+        end
+insn icebp
+    xv.d = 1
+    xe.d = -1
+    xn.d = {EXT}
+    t5.d = next; goto deliver
+
+proc ldfl(xe)                                   # flags from XE
+        if o32:
+            eflags32.d = xe; ret
+        else:
+            eflags16.d = xe; ret
+insn iret
+    nmi_ok
+    if pe:
+        if vm goto ir_rm else ir_pm
+    else goto ir_rm
+ir_rm:  t6.d = esp
+        popt(t1)
+        popt(t0, zx16)
+        popt(xe)
+        call limck
+        esp.d = t6
+        call ldfl
+        farjump
+ir_pm:  if nt goto tk_ret
+        t6.d = esp
+        popt(t1)
+        popt(t0, zx16)
+        popt(xe)
+        t7.d = 0
+        unless o32 goto retx
+        B.d = xe
+        unless B[17] goto retx                  # VM in the flags
+        if cpl0 goto ir_v86 else retx
+insn retf
+    t7.d = 0; goto rf
+insn retf_i
+    t7.d = imm; goto rf
+rf:     t6.d = esp
+        popt(t1)
+        popt(t0, zx16)
+        if prot:
+            xe.d = eflags; goto retx
+        else:
+            call limck
+            t6.d.nss = t6 + t7
+            esp.d = t6
+            farjump
+
+# protected mode return to T0:T1, flags in XE, T6 = ESP after the pops, T7 = bytes to release
+retx:   t6.d.nss = t6 + t7
+        xs.d = t0 & -4
+        both(t0)
+        A = t0; if null(A) goto gp0
+        unless rpl(A) == cpl:
+            both(t0)
+            if rpl(A) <= cpl goto gpsel else rx_ck
+        else goto rx_ck
+rx_ck:  call rdesc
+        seldesc; unless code(B) goto gpsel
+        seldesc; unless retcode(A, B) goto gpsel
+        seldesc; unless present(B) goto npsel
+        if rpl(A) == cpl:
+            call acc
+            call eipchk
+            esp.d = t6
+            call ldfl
+            goto cscom
+        else goto rx_out
+rx_out: call acc
+        seg[tmp2].d = desc(t4, t3)
+        seg[tmp].d = raw(t4, t3)
+        popt(xv)
+        popt(t5, zx16)
+        xv.d = xv + t7
+        t7.d = t0
+        t0.d = t5
+        both(t0)
+        if null(A) goto gp0
+        call rdesc
+        t5.d = t0 ^ t7
+        t5.d, tst = t5 & 3
+        unless tst.z goto gpsel
+        seldesc
+        seldesc; unless wdata(B) goto gpsel
+        seldesc; unless rpl(A) == dpl(B) goto gpsel
+        unless present(B) goto sssel
+        call acc
+        t2.d = seg[tmp2].limit
+        call lim2
+        call ldfl
+        cpl_rpl.d(t7)
+        seg[ss].d = desc(t4, t3)
+        ss.d = t0
+        esp.d.ss = xv
+        t4.d = seg[tmp].base
+        t3.d = seg[tmp].limit
+        t0.d = t7
+        t5.d = -1
+        goto dsn_es
+# after a return to an outer level, data segments that the new level may not use become null
+%for s, then in (es, dsn_ds), (ds, dsn_fs), (fs, dsn_gs), (gs, cscom)
+dsn_{s}:
+        t2.d = seg[{s}].attr; A = zero
+        if dpl(B) >= max(cpl, rpl(A)) goto {then}
+        B.d = t2
+        if B[11]:                               # conforming code stays
+            B.d = t2
+            if B[10] goto {then} else dsz_{s}
+        goto dsz_{s}
+dsz_{s}:
+        seg[{s}].d = desc(zero, t5)
+        {s}.d = zero; goto {then}
+%end
+# return to virtual 8086 mode
+ir_v86: popt(xv)
+        popt(t5, zx16)
+        popt(t3)
+        popt(t4)
+        popt(t7)
+        popt(t2)
+        xs.d = zx16(t1)
+        tst.d = xs ^ t1
+        unless tst.z goto gp0
+        eflags32.d = xe
+        cpl3
+        %for s, t in (es, t3), (ds, t4), (fs, t7), (gs, t2)
+        {s}.d = zx16({t})
+        seg[{s}].d = real({t})
+        %end
+        ss.d.ss = t5; seg[ss] = real(t5)
+        esp.d = xv
+        farjump
+
+# ================================================================ segment register loads
+# selector T0 into the segment of useseg (not SS)
+proc ldsr(t0, cur) -> useg ; uses t2 t3 t4 xs ti
+        unless prot:
+            useg.d = t0; seg[cur] = real(t0); ret
+        else goto ldsr_p
+proc ldsr_p(t0, cur) -> useg ; uses t2 t3 t4 xs ti
+        both(t0)
+        if null(A):
+            seg[cur].d = desc(zero, -1)
+            useg.d = t0; ret
+        call rdesc
+        seldesc; unless readable(B) goto gpsel
+        seldesc; unless dplok(A, B) goto gpsel
+        unless present(B) goto npsel
+        call acc
+        seg[cur].d = desc(t4, t3)
+        useg.d = t0; ret
+# selector T0 into SS
+proc ldss(t0) -> ss ; uses t2 t3 t4 xs ti
+        unless prot:
+            ss.d.ss = t0; seg[ss] = real(t0); ret
+        else goto ldss_p
+ldss_p: notnull
+        call rdesc
+        seldesc; unless wdata(B) goto gpsel
+        seldesc; unless stackok(A, B) goto gpsel
+        unless present(B) goto sssel
+        call acc
+        seg[ss].d = desc(t4, t3)
+        ss.d = t0; ret
+
+msr:    useseg_reg
+        call ldsr
+        end
+insn_sel(mov_sr, msr)
+mss:    call ldss
+        inhibit
+        end
+insn_sel(mov_ss, mss)
+insn mov_r_sr
+    .r  rm = sreg; end
+    .m  ea = modrm
+        [ea].w = sreg; end
+insn push_sr
+    ss:[esp - size].w = sreg; esp.ss = addr; end
+insn pop_sr
+    t6.d = esp
+    mdr.w = ss:[t6]; t6.ss = t6 + size
+    t0.d = mdr
+    useseg_reg
+    call ldsr
+    esp.d = t6; end
+insn pop_ss
+    t6.d = esp
+    mdr.w = ss:[t6]; t6.ss = t6 + size
+    t0.d = mdr
+    call ldss
+    inhibit
+    esp.d = t6; end
+# far pointer operand, second part: T1 offset, T0 selector. Called on the line that loads the offset
+proc lptr2(mdr, ea) -> t0 t1
+        t1.d = mdr
+        mdr.w = [ea + size]
+        t0.d = mdr; ret
+%for s in es, ds, fs, gs
+insn l{s}
+    .m  mdr = [modrm]; call lptr2
+        useseg({s})
+        call ldsr
+        reg = t1; end
+%end
+insn lss
+    .m  mdr = [modrm]; call lptr2
+        call ldss
+        reg = t1; end
+
+# ================================================================ far JMP and CALL
+insn jmpf
+    t1.d = disp
+    t0.d = zx16(imm)
+    goto jf
+insn callf
+    t1.d = disp
+    t0.d = zx16(imm)
+    goto cf
+insn jmpf_m
+    .m  mdr = [modrm]; call lptr2
+        goto jf
+insn callf_m
+    .m  mdr = [modrm]; call lptr2
+        goto cf
+jf:     if prot:
+            t7.d = 1; goto far
+        else:
+            call limck
+            farjump
+cf:     if prot:
+            t7.d = 2; goto far
+        else:
+            call limck
+            t6.d = esp
+            pushn(cs)
+            pushn(next)
+            esp.d = t6
+            farjump
+# T7: 1 JMP, 2 CALL
+far:    both(t0)
+        if null(A) goto gp0
+        t5.d = next
+        call rdesc
+        seldesc; unless code(B) goto far_s
+        seldesc; unless farcode(A, B) goto gpsel
+        unless present(B) goto npsel
+        call acc
+        B.d = t7
+        unless B[1]:
+            call eipchk
+            goto cscom
+        else goto far_same
+far_same:
+        t6.d = esp
+        pushn(cs)
+        pushn(t5)
+        call eipchk                             # stack faults come before the EIP check
+        esp.d = t6; goto cscom
+far_s:  seldesc
+        seldesc; unless dpl(B) >= max(cpl, rpl(A)) goto gpsel
+        seldesc; if tssfree(B) goto tsw
+        seldesc; unless callgate(B):
+            B.d = t4
+            B = t4; unless taskgate(B) goto gpsel
+            unless present(B) goto npsel
+            t0.d = swap(t3)
+            t0.d = zx16(t0); goto tsw
+        B = t7; unless present(B) goto npsel
+        unless B[1]:
+            xv.d = -1
+            call gprep
+            goto cscom
+        else goto gc
+# call gate: T7 = gate high dword, T1 offset, T0 selector
+proc gprep(t3, t4, xv) -> t0 t1 t3 t4 t7 ; uses t2 xs ti tmp
+        t7.d = t4
+        if is32(B):
+            t1.d = t4
+            t1.w = t3; goto gp2
+        else:
+            t1.d = zx16(t3); goto gp2
+gp2:    t0.d = swap(t3)
+        t0.d = zx16(t0)
+        both(t0)
+        if null(A) goto gp0 else tgtcs
+gc:     xv.d = 0
+        call gprep
+        B.d = t4
+        if samelevel(B) goto far_same
+        call newstk
+        pushn(ss)
+        pushn(esp)
+        xe.d, tst = t7 & 0x1F
+        if tst.z goto gc3
+        t2.d = xe + xe
+        if o32:
+            t2.d = t2 + t2
+            t2.d = esp + t2; goto gc2
+        else:
+            t2.d = esp + t2; goto gc2
+gc2:    mdr = ss:[t2 - width]; t2.ss = addr     # copy parameters, highest address first
+        pushn(mdr)
+        xe.d, tst = xe - 1
+        if tst.z goto gc3 else gc2
+gc3:    pushn(cs)
+        pushn(t5)
+        call cominner
+        goto cscom
+
+# ================================================================ task switch
+# T0 = TSS selector, T5 = EIP to save, T7 = OLDFREE, NEST, RETURN, PUSHERR
+tk_int: t7.d = {NEST + PUSHERR}
+        goto tsw
+tk_ret: xc.d = 10
+        xs.d = 0
+        mdr.w = tss:[zero]                      # back link
+        t0.d = mdr
+        t5.d = next
+        t7.d = {OLDFREE + RETURN}
+        goto tsw
+tsw:    xs.d = t0 & -4
+        B.d = t0
+        if inldt(B) goto gpsel
+        call rdesc
+        B.d = t7
+        if B & {RETURN}:
+            B.d = t4
+            if tssbusy(B) goto ts_p else gpsel
+        else:
+            B.d = t4
+            if tssfree(B) goto ts_p else gpsel
+ts_p:   B.d = t4
+        unless present(B) goto npsel
+        xc.d = 10                               # from here on #TS
+        seg[tmp].d = desc(t4, t3)
+        B.d = t4
+        if is32(B):
+            t1.d = 0x67; goto ts_l
+        else:
+            t1.d = 0x2B; goto ts_l
+ts_l:   t6.d = seg[tmp].limit
+        tst.d = t6 - t1
+        if tst.c goto gpsel
+        # touch both ends of what is read and written, so that no page fault can come in the middle
+        mdr.b = seg[tmp]:[t1]
+        B.d = t7
+        if B & {NEST}:
+            mdr.w = rmw seg[tmp]:[zero]; goto ts_o
+        else:
+            mdr.w = seg[tmp]:[zero]; goto ts_o
+ts_o:   t1.d = tr & -8
+        t6.d = xs
+        xs.d = tr & -4
+        B.d = seg[tss].attr
+        if is32(B):
+            mdr.d = rmw tss:[zero + 0x20]
+            mdr.d = rmw tss:[zero + 0x5C]; goto ts_b
+        else:
+            mdr.w = rmw tss:[zero + 0x0E]
+            mdr.w = rmw tss:[zero + 0x28]; goto ts_b
+ts_b:   xs.d = t6
+        B.d = xn
+        if B & {FAULT}:
+            xv.d = eflags_rf; goto ts_b2        # a fault saves RF set
+        else:
+            xv.d = eflags; goto ts_b2
+ts_b2:  B.d = t7
+        if B & {OLDFREE}:
+            mdr.b = lock dt:[t1 + 5]            # old TSS no longer busy
+            dt:[ea].b = mdr & 0xFD
+            B.d = t7
+            if B & {RETURN}:
+                t1.d = 14                       # IRET leaves NT clear
+                t1.d = onehot(t1)
+                xv.d = xv &~ t1; goto ts_s
+            else goto ts_s
+        else goto ts_s
+# save the old state
+ts_s:   B.d = seg[tss].attr
+        if is32(B):
+            %for at, r in (0x20, t5), (0x24, xv), (0x28, eax), (0x2C, ecx), (0x30, edx), (0x34, ebx), (0x38, esp), (0x3C, ebp),
+                 (0x40, esi), (0x44, edi)
+            tss:[zero + {at}].d = {r}
+            %end
+            %for at, r in (0x48, es), (0x4C, cs), (0x50, ss), (0x54, ds), (0x58, fs), (0x5C, gs)
+            tss:[zero + {at}].w = {r}
+            %end
+            goto ts_n
+        else:
+            %for at, r in (0x0E, t5), (0x10, xv), (0x12, eax), (0x14, ecx), (0x16, edx), (0x18, ebx), (0x1A, esp), (0x1C, ebp),
+                 (0x1E, esi), (0x20, edi), (0x22, es), (0x24, cs), (0x26, ss), (0x28, ds)
+            tss:[zero + {at}].w = {r}
+            %end
+            goto ts_n
+ts_n:   B.d = t7
+        unless B & {RETURN}:
+            mdr.b = lock dt:[t2 + 5]            # new TSS busy
+            dt:[ea].b = mdr | 2; goto ts_k
+        else goto ts_k
+ts_k:   B.d = t7
+        if B & {NEST}:
+            seg[tmp]:[zero].w = tr; goto ts_t   # back link
+        else goto ts_t
+# load the new state. Each line starts a load and stores the one before
+ts_t:   t6.d = 0
+        seg[tss].d = desc(t4, t3)
+        tr.d = t0
+        t1.d = cr0
+        t1.d, cr0 = t1 | 8                      # TS
+        B.d = seg[tss].attr
+        if is32(B):
+            mdr.d = tss:[zero + 0x1C]
+            %for at, before in (0x20, t1), (0x24, t5), (0x28, xv), (0x2C, eax), (0x30, ecx), (0x34, edx), (0x38, ebx),
+                 (0x3C, esp), (0x40, ebp), (0x44, esi)
+            {before}.d = mdr; mdr = tss:[zero + {at}]
+            %end
+            edi.d = mdr
+            mdr.w = tss:[zero + 0x48]
+            %for at, before in (0x4C, es), (0x50, cs), (0x54, ss), (0x58, ds), (0x5C, fs), (0x60, gs), (0x64, ldt)
+            {before}.w = mdr; mdr = tss:[zero + {at}]
+            %end
+            t6.d = mdr                          # T bit
+            cr3.d, pdbr = t1
+            goto ts_f
+        else:
+            t5.d = 0
+            xv.d = 0
+            %for r in eax, ecx, edx, ebx, esp, ebp, esi, edi
+            {r}.d = -1
+            %end
+            mdr.w = tss:[zero + 0x0E]
+            %for at, before in (0x10, t5), (0x12, xv), (0x14, eax), (0x16, ecx), (0x18, edx), (0x1A, ebx), (0x1C, esp),
+                 (0x1E, ebp), (0x20, esi), (0x22, edi), (0x24, es), (0x26, cs), (0x28, ss), (0x2A, ds)
+            {before}.w = mdr; mdr = tss:[zero + {at}]
+            %end
+            ldt.d = mdr
+            fs.d = 0
+            gs.d = 0
+            goto ts_f
+ts_f:   start.d = t5
+        trapclr
+        B.d = t7
+        if B & {NEST}:
+            t1.d = 14                           # NT
+            t1.d = onehot(t1)
+            xv.d = xv | t1; goto ts_f2
+        else goto ts_f2
+ts_f2:  B.d = t4
+        if is32(B):
+            eflags_task32.d = xv; goto ts_ldt
+        else:
+            eflags_task16.d = xv; goto ts_ldt
+# every selector is loaded; now the descriptors, whose faults belong to the new task
+ts_ldt: t0.d = seg[dr67].base
+        t1.d = seg[dr67].limit
+        seg[dr67].d = rawtask(t0, t1)           # DR7: L0-L3 and LE off
+        cpl3
+        t0.d = ldt
+        %for s in ldt, es, cs, ds, fs, gs
+        seg[{s}].d = desc(zero, zero)
+        %end
+        both(t0)
+        if null(A) goto ts_v
+        xs.d = t0 & -4
+        B.d = t0
+        if inldt(B) goto gpsel
+        call rdesc
+        B = t4; unless ldtdesc(B) goto gpsel
+        unless present(B) goto npsel
+        seg[ldt].d = desc(t4, t3)
+        goto ts_v
+ts_v:   if vm:
+            cpl3
+            %for s in es, cs, ds, fs, gs
+            seg[{s}].d = real({s})
+            %end
+            seg[ss].d = real(ss)
+            goto ts_e
+        else goto ts_pm
+ts_pm:  t0.d = cs
+        notnull
+        call rdesc
+        seldesc; unless code(B) goto gpsel
+        seldesc; unless retcode(A, B) goto gpsel
+        unless present(B) goto npsel
+        call acc
+        seg[cs].d = desc(t4, t3)
+        t0.d = ss
+        notnull
+        call rdesc
+        cpl_rpl.d(cs)
+        seldesc
+        seldesc; unless wdata(B) goto ts_sx
+        seldesc; unless stackok(A, B) goto ts_sx
+        unless present(B) goto ts_sn
+        call acc
+        seg[ss].d = desc(t4, t3)
+        ss.d = t0
+        %for s in ds, es, fs, gs
+        t0.d = {s}
+        useseg({s})
+        call ldsr_p
+        %end
+        goto ts_e
+ts_sx:  cpl3; goto gpsel
+ts_sn:  cpl3; goto sssel
+ts_e:   xc.d = 13
+        B.d = t7
+        unless B & {PUSHERR} goto ts_j
+        B.d = xe                                # known(undefined): only tk_int sets PUSHERR, and then XE is set
+        if B[31] goto ts_j
+        B.d = seg[tss].attr
+        if is32(B):
+            opsize32; goto ts_x
+        else:
+            opsize16; goto ts_x
+ts_x:   t1.d = t6
+        t6.d = esp
+        pushn(xe)                               # known(undefined): as in ts_e
+        esp.d = t6
+        t6.d = t1
+        goto ts_j
+ts_j:   xn.d = 0
+        B.d = t6
+        if B[0]:                                # T bit: DR6.BT and #DB
+            t0.d = 15
+            t0.d = onehot(t0)
+            t1.d = seg[dr67].base
+            t0.d = t0 | t1
+            seg[dr67].d = raw(t0, seg[dr67].limit)
+            xv.d = 1
+            xe.d = -1
+            xn.d = {EXT}
+            goto deliver
+        else:
+            jump.d(t5); end
+
+# ================================================================ system registers and descriptor tables
+# the decoder has checked CPL 0 and protected mode where the decode table asks for it
+crj:    jump_again.d(next); end                 # PE or PG may have changed: decode what follows again
+insn hlt
+    halt
+    end
+insn clts
+    t0.d = cr0
+    t0.d, cr0 = t0 & -9
+    end
+insn smsw
+    .r  rm = cr0; end
+    .m  t0.d = cr0
+        ea = modrm
+        [ea].w = t0; end
+lmsw2:  t0.d = t0 & 15
+        t1.d = cr0
+        t1.d = t1 & -15                         # PE can be set, not cleared
+        t1.d, cr0 = t1 | t0; goto crj
+insn lmsw
+    .r  t0.d = rm; goto lmsw2
+    .m  mdr.w = [modrm]
+        t0.d = mdr; goto lmsw2
+insn rd_cr0
+    rm.d = cr0; end
+insn rd_cr2
+    rm.d = cr2; end
+insn rd_cr3
+    rm.d = cr3; end
+insn wr_cr0
+    B.d = rm
+    if B[31]:                                   # PG needs PE
+        B.d = rm
+        if B[0] goto wcr0 else gp0
+    else goto wcr0
+wcr0:   cr0.d = rm; goto crj
+insn wr_cr2
+    cr2.d = rm; end
+insn wr_cr3
+    cr3.d, pdbr = rm
+    end
+# the breakpoint unit keeps its own copies
+%for n, e, part in (0, dr01, base), (1, dr01, limit), (2, dr23, base), (3, dr23, limit), (6, dr67, base), (7, dr67, limit)
+insn rd_dr{n}
+    rm.d = seg[{e}].{part}; end
+insn wr_dr{n}
+    %if part == 'base'
+    seg[{e}].d = raw(rm, seg[{e}].limit); goto crj
+    %else
+    t0.d = seg[{e}].base
+    seg[{e}].d = raw(t0, rm); goto crj
+    %end
+%end
+insn rd_tr
+    rm.d = zero; end
+insn wr_tr
+    end
+proc lxdt2() -> t0 t1 ; uses t2                 # table pseudo-descriptor: limit T0, base T1
+        mdr.w = [modrm]
+        t0.d = mdr
+        mdr.d = [ea + 2]
+        t1.d = mdr
+        if o32:
+            ret
+        else:                                   # 16-bit operand size: 24-bit base
+            mdr.b = [ea + 2]
+            t2.d = swap(mdr)
+            t2.w = t1
+            t1.d = t2; ret
+%for t in gdt, idt
+insn l{t}
+    .m  call lxdt2
+        seg[{t}].d = raw(t1, t0); end
+insn s{t}
+    .m  t0.d = seg[{t}].limit
+        t1.d = seg[{t}].base
+        ea = modrm
+        [ea].w = t0
+        ea = ea + 2
+        [ea].d = t1; end
+%end
+%for n, r in (sldt, ldt), (str, tr)
+insn {n}
+    .r  rm = {r}; end
+    .m  ea = modrm
+        [ea].w = {r}; end
+%end
+lldt2:  both(t0)
+        if null(A):
+            seg[ldt].d = desc(zero, zero)
+            ldt.d = t0; end
+        xs.d = t0 & -4
+        B.d = t0
+        if inldt(B) goto gpsel
+        call rdesc
+        B = t4; unless ldtdesc(B) goto gpsel
+        unless present(B) goto npsel
+        seg[ldt].d = desc(t4, t3)
+        ldt.d = t0; end
+ltr2:   both(t0)
+        if null(A) goto gp0
+        xs.d = t0 & -4
+        B.d = t0
+        if inldt(B) goto gpsel
+        call rdesc
+        B = t4; unless tssfree(B) goto gpsel
+        unless present(B) goto npsel
+        mdr.b = lock dt:[t2 + 5]
+        dt:[ea].b = mdr | 2
+        seg[tss].d = desc(t4, t3)
+        tr.d = t0; end
+insn_sel(lldt, lldt2)
+insn_sel(ltr, ltr2)
+
+# LAR, LSL, VERR, VERW: vsel returns only for a descriptor that exists, otherwise ZF = 0
+zf0:    t1.d = eflags
+        t1.d = t1 & -0x41
+        eflags_arith.d = t1
+        end
+zf1:    t1.d = eflags
+        t1.d = t1 | 0x40
+        eflags_arith.d = t1
+        end
+proc vsel(t0) -> t2 t3 t4 A B ; uses t1 xs ti
+        both(t0)
+        if null(A) goto zf0
+        table.d(t0)
+        t2.d = t0 | 7
+        t1.d = seg[dt].limit
+        tst.d = t1 - t2
+        if tst.c goto zf0
+        goto rdesc
+proc vpriv(t0, t4)
+        seldesc
+        if dplok(A, B):
+            ret
+        else goto zf0
+verr2:  call vsel
+        if readable(B) goto vr_d else zf0
+vr_d:   call vpriv
+        goto zf1
+verw2:  call vsel
+        if wdata(B) goto vr_d else zf0
+insn_sel(verr, verr2)
+insn_sel(verw, verw2)
+# system types: LAR takes 1-5 9 B C, LSL 1-3 9 B
+lar2:   t5.d = 1
+        call vtyp
+        t3.d = t4                               # 00FFFF00h of the high dword
+        t3.b = zero
+        if o32:
+            t5.d = swap(t3)
+            t2.d = zx8(t5)
+            t2.d = swap(t2)
+            t2.w = t3
+            reg = t2; goto zf1
+        else:
+            reg = t3; goto zf1
+lsl2:   t5.d = 0
+        call vtyp
+        seg[tmp].d = desc(t4, t3)
+        t3.d = seg[tmp].limit
+        reg = t3; goto zf1
+proc vtyp(t0, t5) -> t3 t4 ; uses t1 t2 xs ti   # T5: 1 for LAR
+        call vsel
+        B = t4; if B[12] goto vpriv
+        B = t5; unless B[10]:
+            B.d = t4
+            B = t4; if B[8] goto vpriv
+            if B[9]:
+                B.d = t4
+                if B[11] goto zf0 else vpriv
+            else goto zf0
+        if B[0]:
+            B.d = t4
+            B = t4; if B[9] goto zf0
+            B = t4; unless B[8] goto vpriv
+            if B[11] goto zf0 else vpriv
+        else goto zf0
+insn_sel(lar, lar2)
+insn_sel(lsl, lsl2)
+# ARPL: T0 destination, T1 source
+%macro arpl(dest)
+t1.d = zx16(reg)
+t2.d = t0 & 3
+t3.d = t1 & 3
+tst.d = t2 - t3
+if tst.c:
+    t0.d = t0 & -4
+    t0.d = t0 | t3
+    {dest}.w = t0; goto zf1
+else goto zf0
+%end
+insn arpl
+    .r  t0.d = zx16(rm)
+        arpl(rm)
+    .m  mdr.w = [modrm]
+        t0.d = mdr
+        arpl([ea])
+# coprocessor escapes: #NM with EM or TS, otherwise no operation (no x87)
+# FNSTSW and FNSTCW read FFFFh, as from an empty socket, so that a probe finds nothing
+proc xck()
+        B.d = cr0
+        if B[2] goto nm
+        B.d = cr0
+        unless B[3]:
+            ret
+        else goto nm
+insn esc
+    .r  call xck
+        end
+    .m  call xck
+        end
+insn fst16
+    .r  call xck
+        end
+    .m  call xck
+        [modrm1].w = -1; field rb=0x21; end unless index:           # rb: see mov_rm_i
+            [ea].w = -1; end
+insn fstax
+    .r  call xck
+        eax.w = -1; end
+    .m  call xck
+        end
+insn wait
+    B.d = cr0
+    if B[1]:
+        B.d = cr0
+        unless B[3]:
+            end
+        else goto nm
+    else:
+        end
+
+# ================================================================ integer instructions
+insn ud = ud
+insn alu_rm_r
+    .r  rm, flags = rm <op> reg; end
+    .m  mdr = rmw [modrm]
+        [ea], flags = mdr <op> reg; end
+insn cmp_rm_r
+    .r  flags = rm <op> reg; end
+    .m  mdr = [modrm]
+        flags = mdr <op> reg; end
+insn alu_r_rm
+    .r  reg, flags = reg <op> rm; end
+    .m  mdr = [modrm]
+        reg, flags = reg <op> mdr; end
+insn cmp_r_rm
+    .r  flags = reg <op> rm; end
+    .m  mdr = [modrm]
+        flags = reg <op> mdr; end
+insn alu_rm_i
+    .r  rm, flags = rm <op> imm; end
+    .m  mdr = rmw [modrm]
+        [ea], flags = mdr <op> imm; end
+insn cmp_rm_i
+    .r  flags = rm <op> imm; end
+    .m  mdr = [modrm]
+        flags = mdr <op> imm; end
+insn alu_a_i
+    eax, flags = eax <op> imm; end
+insn cmp_a_i
+    flags = eax <op> imm; end
+insn mov_r_rm
+    .r  reg = rm; end
+    .m  mdr = [modrm]
+        reg = mdr; end
+insn mov_rm_r
+    .r  rm = reg; end
+    .m  [modrm1] = reg; end unless index:       # stores at once unless there is an index
+            [ea] = reg; end
+insn mov_rm_i
+    .r  rm = imm; end
+    .m  [modrm1] = imm; field rb=0x21; end unless index:            # rb does nothing here; it keeps the word as ucode.py had it
+            [ea] = imm; end
+insn mov_a_mo
+    mdr = [moffs]
+    eax = mdr; end
+insn mov_mo_a
+    [moffs] = eax; end
+insn lea
+    .m  ea = modrm; reg = addr; end
+insn push_r
+    push(rm); end
+insn push_i
+    push(imm); end
+insn push_rm
+    .r  push(rm); end
+    .m  mdr = [modrm]
+        push(mdr); end
+insn pop_r
+    mdr = ss:[esp]; esp.ss = esp + size
+    rm = mdr; end
+insn pop_rm
+    .r  mdr = ss:[esp]; esp.ss = esp + size
+        rm = mdr; end
+    .m  top
+        t0.d = mdr
+        ea = modrm; if basesp:                  # an ESP base counts after the pop. A 16-bit stack wraps SP alone, so take the difference of the two ESP
+            t1.d = esp
+            t1.ss = A(t6)
+            t1.d = t1 - esp
+            ea = ea + t1; goto pop_m2
+        else goto pop_m2
+pop_m2: [ea] = t0
+        settop; end
+insn call
+    push(next); chkjump; end
+%macro callx                                    # push the return address and jump to T0
+ss:[esp - width] = next; t6.ss = addr
+settop; jump(t0); end
+%end
+insn call_rm
+    .r  t0 = rm
+        callx
+    .m  mdr = [modrm]
+        t0 = mdr
+        callx
+insn jmp
+    chkjump; end
+insn jmp_rm
+    .r  jump(rm); end
+    .m  mdr = [modrm]
+        jump(mdr); end
+insn jcc
+    jcc(target); end
+insn ret
+    top
+    settop; jump(mdr); end
+insn ret_i
+    top
+    t6.ss = t6 + imm
+    settop; jump(mdr); end
+insn leave
+    mdr = ss:[ebp]; esp.ss = ebp + size
+    ebp = mdr; end
+# CX or ECX by address size, EIP by operand size: .a counts for ECX only. A target beyond the CS limit leaves ECX as it was
+lpj:    ecx.a = A(t0); jump(target); end
+lpn:    ecx.a = A(t0); end
+insn loop
+    t0.a, tst = ecx - 1
+    if tst.z goto lpn else lpj
+%for n, yes, no in (loope, lpj, lpn), (loopne, lpn, lpj)
+insn {n}
+    t0.a, tst = ecx - 1
+    unless tst.z:
+        if zf goto {yes} else {no}
+    else goto lpn
+%end
+insn jcxz
+    tst.a = ecx
+    if tst.z:
+        jump.d(target); end
+    else:
+        end
+%for n, op in (inc, add), (dec, sub)
+insn {n}
+    .r  rm, flags.nc = rm {op} 1; end
+    .m  mdr = rmw [modrm]
+        [ea], flags.nc = mdr {op} 1; end
+%end
+insn not
+    .r  rm = rm ^ -1; end
+    .m  mdr = rmw [modrm]
+        [ea] = mdr ^ -1; end
+insn neg
+    .r  rm, flags = zero - rm; end
+    .m  mdr = rmw [modrm]
+        [ea], flags = zero - mdr; end
+insn test_i
+    .r  flags = rm & imm; end
+    .m  mdr = [modrm]
+        flags = mdr & imm; end
+insn test_a
+    flags = eax & imm; end
+insn nop
+    end
+insn xchg
+    .r  t0 = rm
+        rm = reg
+        reg = t0; end
+    .m  mdr = lock rmw [modrm]
+        [ea] = reg
+        reg = mdr; end
+insn xchg_a
+    t0 = rm
+    rm = eax
+    eax = t0; end
+%for n, f, z in (movzx8, zx8, b), (movsx8, sx8, b), (movzx16, zx16, w), (movsx16, sx16, w)
+insn {n}
+    .r  reg = {f}(rm); end
+    .m  mdr.{z} = [modrm]
+        reg = {f}(mdr); end
+%end
+insn setcc
+    .r  if cc:
+            rm = 1; end
+        else:
+            rm = 0; end
+    .m  ea = modrm; if cc:
+            [ea] = 1; end
+        else:
+            [ea] = 0; end
+insn salc
+    if cf:
+        eax.b = -1; end
+    else:
+        eax.b = 0; end
+insn xlat
+    t0.d = zx8(eax)
+    t1.d = ebx + t0
+    mdr.b = [t1.a]
+    eax.b = mdr; end
+insn cwde
+    if o32:
+        eax = sx16(eax); end
+    else:
+        eax = sx8(eax); end
+insn cdq
+    shifter = eax >>> 31
+    edx = shifted; end
+bnd2:   t1 = mdr
+        mdr = [ea + size]
+        t2 = mdr
+        if o32:
+            t0.d = reg; goto bnd3
+        else:
+            t0.d = sx16(reg)
+            t1.d = sx16(t1)
+            t2.d = sx16(t2); goto bnd3
+%macro less(a, b)                               # B[31] = a < b, signed: the sign of a - b, corrected for overflow
+t3.d = {a} - {b}
+t4.d = {a} ^ {b}
+t5.d = {a} ^ t3
+t4.d = t4 & t5
+t3.d = t3 ^ t4
+B.d = t3
+%end
+bnd3:   less(t0, t1)
+        if B[31] goto br5
+        less(t2, t0)
+        unless B[31]:
+            end
+        else goto br5
+insn bound
+    .m  mdr = [modrm]
+        goto bnd2
+
+# ---------------------------------------------------------------- flags
+%for n in clc, stc, cmc, cld, std
+insn {n}
+    {n}; end
+%end
+%for n in cli, sti
+insn {n}
+    {n}
+    end
+%end
+insn lahf
+    t0.d = eflags
+    t1.d = swap(eax)
+    t2.d = swap(eax)
+    shifter.d = t0 << 8
+    t0.d = shifted
+    t0.b = eax
+    eax.w = t0; end
+insn sahf
+    shifter.d = eax >> 8
+    t0.d = shifted
+    eflags_arith.d = t0
+    end
+insn pushf
+    t0.d = eflags
+    t1.d = swap(t0)
+    t1.w = zero
+    t0.d = zx16(t0)                             # VM and RF read as 0
+    push(t0); end
+insn popf
+    top
+    eflags16.d = mdr
+    settop; end
+
+# ---------------------------------------------------------------- shifts: the DSP multiplies by a power of two
+%for n, count in (sh_i, imm), (sh_1, 1), (sh_c, ecx)
+insn {n}
+    .r  shifter = rm <op> {count}
+        rm, flags.sh = shifted; end
+    .m  mdr = rmw [modrm]
+        shifter = mdr <op> {count}
+        [ea], flags.sh = shifted; end
+%end
+%macro rotate(d)                                # T0 by one through the carry
+%if d == 'rcl'
+t0, cfof = t0 +c t0
+%else
+shifter = t0 rcr 1
+t0, flags.sh = shifted
+%end
+%end
+%for d in rcl, rcr
+insn {d}_1
+    .r  t0 = rm
+        rotate({d})
+        rm = t0; end
+    .m  mdr = rmw [modrm]
+        t0 = mdr
+        rotate({d})
+        [ea] = t0; end
+{d}l:                                           # T1 times
+        rotate({d})
+        t1.d, tst = t1 - 1
+        if tst.z:
+            if mem:
+                [ea] = t0; end
+            else:
+                rm = t0; end
+        else goto {d}l
+{d}n:
+        t1.d, tst = t1 & 31
+        if tst.z:
+            end
+        else goto {d}l
+%for x, count in (i, imm), (c, ecx)
+insn {d}_{x}
+    .r  t0 = rm
+        t1.d = {count}; goto {d}n
+    .m  mdr = rmw [modrm]
+        t0 = mdr
+        t1.d = {count}; goto {d}n
+%end
+%end
+# double shifts: T0 destination, T1 count, T2 source
+%for d, first, second, rot in (shld, shl, shr, rol), (shrd, shr, shl, ror)
+{d}2:
+        t1.d, tst = t1 & 31
+        if tst.z:
+            end
+        if o32:
+            t4.d = 32
+            t4.d = t4 - t1
+            shifter.d = t2 {second} t4
+            t3.d = shifted
+            shifter.d = t0 {first} t1
+            t0.d = shifted
+            if mem:
+                [ea], flags.sh = t0 | t3; end
+            else:
+                rm, flags.sh = t0 | t3; end
+        else:
+            t4.d = 16
+            tst.d = t4 - t1
+            if tst.c:                           # for counts over 16 the 386 behaves as if the source followed itself
+                t0.d = t2; goto {d}w
+            else goto {d}w
+# 16 bits: rotate {destination, source}
+{d}w:
+        %if d == 'shld'
+        t3.d = swap(t0)
+        t3.w = t2
+        shifter.d = t3 {rot} t1
+        t3.d, flags.sh = shifted
+        t3.d = swap(t3)
+        %else
+        t3.d = swap(t2)
+        t3.w = t0
+        shifter.d = t3 {rot} t1
+        t3.w, flags.sh = shifted
+        %end
+        if mem:
+            [ea], flags.nc = t3; end
+        else:
+            rm, flags.nc = t3; end
+%for x, count in (i, imm), (c, ecx)
+insn {d}_{x}
+    .r  t0.d = rm
+        t2.d = reg
+        t1.d = {count}; goto {d}2
+    .m  mdr = rmw [modrm]
+        t0.d = mdr
+        t2.d = reg
+        t1.d = {count}; goto {d}2
+%end
+%end
+
+# ---------------------------------------------------------------- bit tests: T4 bit number, T1 the part inside the operand, mask in T3
+%macro bitno(to)
+if o32:
+    t1.d = t4 & 31; goto {to}
+else:
+    t1.d = t4 & 15; goto {to}
+%end
+%for n, change in (bt, 0), (btx, 1)             # btx: BTS |, BTR &~, BTC ^ from the decode table
+{n}_r:
+        t3.d = onehot(t1)
+        tst.d = rm & t3
+        %if change
+        rm = rm <op> t3
+        %end
+        if tst.z:
+            clc; end
+        else:
+            stc; end
+{n}_m:
+        %if change
+        mdr = rmw [ea + t2]
+        %else
+        mdr = [ea + t2]
+        %end
+        t3.d = onehot(t1)
+        tst.d = mdr & t3
+        %if change
+        [ea] = mdr <op> t3
+        %end
+        if tst.z:
+            clc; end
+        else:
+            stc; end
+insn {n}
+    .r  t4.d = reg
+        bitno({n}_r)
+    .m  if o32:
+            t4.d = reg
+            t5.d = -4; goto {n}_a
+        else:
+            t4.d = sx16(reg)
+            t5.d = -2; goto {n}_a
+{n}_a:                                          # T2 = distance of the operand that holds the bit
+        shifter.d = t4 >>> 3
+        t2.d = shifted
+        t2.d = t2 & t5
+        ea = modrm
+        bitno({n}_m)
+insn {n}_i
+    .r  t4.d = imm
+        bitno({n}_r)
+    .m  ea = modrm
+        t2.d = 0
+        t4.d = imm
+        bitno({n}_m)
+%end
+%for n in bsf, bsr
+{n}2:
+        tst.d = t0 | t0
+        if tst.z goto zf1
+        %if n == 'bsr'
+        t0.d = rev(t0)
+        %end
+        t1.d = zero - t0
+        t1.d = t1 & t0                          # the lowest set bit alone
+        %if n == 'bsr'
+        t1.d = log2(t1)
+        t1.d = t1 ^ 31
+        reg = t1; goto zf0
+        %else
+        reg = log2(t1); goto zf0
+        %end
+insn {n}
+    .r  t0.d = 0
+        t0 = rm; goto {n}2
+    .m  mdr = [modrm]
+        t0.d = mdr; goto {n}2
+%end
+
+# ================================================================ multiply and divide
+%macro imul2(a, b)
+if o32:
+    muls({a}, {b})
+    reg = prodlo; mulflags; end
+else:
+    t0.d = sx16({a})
+    t1.d = sx16({b})
+    muls.d(t0, t1)
+    reg = prodlo; mulflags; end
+%end
+insn imul_r_rm
+    .r  imul2(reg, rm)
+    .m  mdr = [modrm]
+        imul2(reg, mdr)
+insn imul_r_rm_i
+    .r  imul2(rm, imm)
+    .m  mdr = [modrm]
+        imul2(mdr, imm)
+%for n, op, x8, x16 in (mul, mulu, zx8, zx16), (imul, muls, sx8, sx16)
+{n}d:
+        eax = prodlo
+        edx = prodhi; mulflags; end
+{n}w:
+        t0.d = {x16}(eax)
+        {op}.d(t0, t1)
+        t2.d = prodlo
+        eax = t2; mulflags
+        edx = swap(t2); end
+{n}b2:
+        t0.d = {x8}(eax)
+        {op}.d(t0, t1)
+        eax.w = prodlo
+        mulflags.b; end
+insn {n}
+    .r  if o32:
+            {op}(eax, rm); goto {n}d
+        else:
+            t1.d = {x16}(rm); goto {n}w
+    .m  mdr = [modrm]
+        if o32:
+            {op}(eax, mdr); goto {n}d
+        else:
+            t1.d = {x16}(mdr); goto {n}w
+insn {n}b
+    .r  t1.d = {x8}(rm); goto {n}b2
+    .m  mdr = [modrm]
+        t1.d = {x8}(mdr); goto {n}b2
+%end
+%macro divu                                     # unsigned T2:T3 by T1, then quotient T3 and remainder T2. T2 < T1 is checked first
+tst.d = t2 - t1
+unless tst.c goto de
+dividend.d(t2, t3)
+divide.d(t1)
+t3.d = quot
+t2.d = rem
+%end
+%macro dxax                                     # T3 = DX:AX
+t3.d = swap(edx)
+t3.w = eax
+%end
+%macro sign                                     # T2 = sign of T3
+shifter.d = t3 >>> 31
+t2.d = shifted
+%end
+insn div
+    .r  t1.d = rm; goto div2
+    .m  mdr = [modrm]
+        t1.d = mdr; goto div2
+div2:   if o32:
+            t2.d = edx
+            t3.d = eax; goto divgo
+        else:
+            t1.d = zx16(t1)
+            t2.d = zx16(edx)
+            tst.d = t2 - t1
+            unless tst.c goto de
+            dxax
+            t2.d = 0; goto divgo
+divgo:  tst.d = t2 - t1
+        unless tst.c goto de
+        dividend.d(t2, t3)
+        divide.d(t1)
+        eax = quot
+        edx = rem; if B[0] goto divq1 else divq0
+# The manual leaves the flags after DIV undefined. A 386EX leaves those of its last trial subtraction, partial remainder S minus divisor D, where S - D is the
+# remainder R when the last quotient bit is 1 and S is R when it is 0. R + D carries exactly where (R + D) - D borrows, so CF, AF and OF come from the sum.
+divq0:  flags = edx - t1; end
+divq1:  flags = edx + t1
+        flags.nc = edx; end                     # ZF, SF and PF of the remainder; CF, AF and OF stay
+insn divb
+    .r  t1.d = zx8(rm); goto divb2
+    .m  mdr = [modrm]
+        t1.d = mdr; goto divb2
+divb2:  shifter.d = t1 << 8                     # the quotient fits when AX is below 256 times the divisor
+        t3.d = zx16(eax)
+        t4.d = shifted
+        tst.d = t3 - t4
+        unless tst.c goto de
+        dividend.d(zero, t3)
+        divide.d(t1)
+        t3.d = quot
+        t2.d = rem; if B[0] goto divbq1 else divbq0
+divbq0: flags.b = t2 - t1; goto divb3           # as in divq0 and divq1
+divbq1: flags.b = t2 + t1
+        flags.nc.b = t2; goto divb3
+divb3:  shifter.d = t2 << 8                     # AH remainder, AL quotient
+        t2.d = shifted
+        t2.b = t3
+        eax.w = t2; end
+insn idiv
+    .r  t1.d = rm; goto idiv2
+    .m  mdr = [modrm]
+        t1.d = mdr; goto idiv2
+idiv2:  if o32:
+            t2.d = edx
+            t3.d = eax
+            call sdiv
+            eax = t3
+            edx = t2; end
+        else:
+            t1.d = sx16(t1)
+            dxax
+            sign
+            call sdiv
+            t4.d = sx16(t3)
+            tst.d = t3 ^ t4
+            if tst.z:
+                eax = t3
+                edx = t2; end
+            else goto de
+insn idivb
+    .r  t1.d = sx8(rm); goto idivb2
+    .m  mdr = [modrm]
+        t1.d = sx8(mdr); goto idivb2
+idivb2: t3.d = sx16(eax)
+        sign
+        call sdiv
+        t4.d = sx8(t3)
+        tst.d = t3 ^ t4
+        if tst.z goto divb3 else de
+proc sdiv(t1, t2, t3) -> t2 t3 ; uses t1 t4 t5 t6  # signed T2:T3 by T1, quotient T3, remainder T2; #DE when the quotient needs 33 bits
+        t4.d = t2 ^ t1                          # sign of the quotient
+        t5.d = t2                               # sign of the remainder
+        t6.d = t1
+        if B[31]:
+            t1.d = zero - t1; goto sd1
+        else goto sd1
+sd1:    B.d = t2
+        if B[31]:
+            t3.d, flags = zero - t3
+            t2.d = zero -c t2; goto sd2
+        else goto sd2
+sd2:    divu
+        B.d = t5
+        if B[31]:
+            t2.d, tst = zero - t2
+            if tst.z:                           # the 386 takes -abs(divisor) for a remainder of 0 here
+                t5.d = zero - t1; goto sd3
+            else:
+                t5.d = t2; goto sd3
+        else:
+            t5.d = t2; goto sd3
+sd3:    B.d = t4                                # flags of the last step of a 386EX: signed remainder against divisor
+        if B[31]:
+            flags = t5 + t6
+            t3.d = zero - t3
+            tst.d = t3 | t3
+            if tst.z:
+                ret
+            B.d = t3
+            if B[31]:
+                ret
+            else goto de
+        else:
+            flags = t5 - t6
+            B.d = t3
+            unless B[31]:
+                ret
+            else goto de
+
+# ---------------------------------------------------------------- AAM, AAD, DAA, DAS, AAA, AAS
+insn aam
+    t1.d = zx8(imm)
+    t3.d = zx8(eax)
+    t2.d = 0
+    divu
+    shifter.d = t3 << 8
+    t3.d = shifted
+    t3.b = t2
+    eax.w = t3
+    flags.b = t2; end
+insn aad
+    t1.d = zx8(imm)
+    shifter.w = eax >> 8
+    t0.d = shifted
+    t0.d = zx8(t0)
+    mulu.d(t0, t1)
+    t0.d = prodlo
+    t0.b, flags = eax + t0
+    eax.w = zx8(t0); end
+%macro bcdflags                                 # AF and CF from T7
+t1.d = eflags
+t1.d = t1 & -0x12
+t1.d = t1 | t7
+eflags_arith.d = t1
+%end
+# DAA, DAS, AAA, AAS take + or - from the decode table. T0 old AL, T5 correction, T7 new AF and CF
+insn daa
+    t0.d = zx8(eax)
+    t2.d = t0 & 15
+    t5.d = 0
+    t7.d = 0
+    t6.d = 9
+    tst.d = t6 - t2
+    unless tst.c:
+        if af goto da_6 else da_h
+    else goto da_6
+da_6:   t5.d = 6
+        t7.d = 0x10
+        tst.b = t0 <op> t5
+        if tst.c:
+            t7.d = 0x11; goto da_h
+        else goto da_h
+da_h:   t6.d = sx(0x99)
+        t6.d = zx8(t6)
+        tst.d = t6 - t0
+        unless tst.c:
+            if cf goto da_c else da_e
+        else goto da_c
+da_c:   t5.d = t5 + 0x60
+        t7.d = t7 | 1; goto da_e
+da_e:   eax.b, flags = eax <op> t5
+        bcdflags
+        end
+insn aaa
+    t2.d = eax & 15
+    t5.d = 6
+    t7.d = 0
+    t6.d = 9
+    tst.d = t6 - t2
+    unless tst.c:
+        if af goto aa_y else aa_z
+    else goto aa_y
+aa_y:   t2.d = 8
+        flags.b = eax <op> t5
+        eax.w = eax <op> t5
+        t2.d = onehot(t2)
+        eax.w = eax <op> t2
+        t7.d = 0x11; goto aa_e
+aa_z:   flags.b = eax <op> 0; goto aa_e
+aa_e:   bcdflags
+        eax.b = eax & 15; end
+
+# ================================================================ PUSHA, POPA, ENTER
+insn pusha
+    t6.d = esp
+    %for r in eax, ecx, edx, ebx, esp, ebp, esi, edi
+    pusht({r})
+    %end
+    esp.d = t6; end
+insn popa                                       # like a 386, each register changes as soon as it is read; ESP keeps its value until the last load
+    t6.d = esp
+    %for r in edi, esi, ebp, t7, ebx, edx, ecx
+    mdr = ss:[t6]; t6.ss = t6 + size
+    {r} = mdr
+    %end
+    mdr = ss:[t6]; t6.ss = t6 + size
+    esp = t7
+    esp.d.ss = t6
+    eax = mdr; end
+insn enter
+    t6.d = esp
+    pusht(ebp)
+    t5.d = t6
+    t4.d = imm; A = t4                          # known(undefined): A does nothing here
+    t4.d, tst = t4 & 31
+    t3.d = ebp
+    if tst.z goto en_e else en_l
+en_l:   t4.d, tst = t4 - 1
+        if tst.z:
+            pusht(t5); goto en_e
+        else:
+            mdr = ss:[t3 - width]; t3.ss = addr
+            pusht(mdr); goto en_l
+en_e:   t6.d.ss = t6 - disp
+        mdr = rmw ss:[t6]                       # the new top must be writable
+        ebp = t5
+        settop; end
+
+# ================================================================ I/O and strings
+# port T0: returns if the access is allowed (CPL <= IOPL outside V86, else the TSS bitmap)
+proc iochk(t0) ; uses t2 t3 xs
+        if pe:
+            unless vm:
+                if iopl:
+                    ret
+                else goto iobm
+            else goto iobm
+        else:
+            ret
+iobm:   xs.d = 0
+        B.d = seg[tss].attr
+        unless is32(B) goto gp0
+        mdr.w = tss:[zero + 0x66]
+        t2.d = mdr
+        shifter.d = t0 >> 3
+        t3.d = shifted
+        t2.d = t2 + t3
+        mdr.w = tss:[t2]
+        t3.d = t0 & 7
+        shifter.d = mdr >> t3
+        t3.d = shifted
+        t2.d = size
+        if B[2]:
+            t2.d = 15; goto iob2
+        else:
+            t2.d = t2 + t2
+            t2.d = t2 - 1; goto iob2
+iob2:   tst.d = t2 & t3
+        if tst.z:
+            ret
+        else goto gp0
+insn in_i
+    t0.d = imm
+    call iochk
+    mdr = io[t0]
+    eax = mdr; end
+insn in_dx
+    t0.d = zx16(edx)
+    call iochk
+    mdr = io[t0]
+    eax = mdr; end
+insn out_i
+    t0.d = imm
+    call iochk
+    io[t0] = eax; end
+insn out_dx
+    t0.d = zx16(edx)
+    call iochk
+    io[t0] = eax; end
+rstrt:  rf_keep                                 # interrupted repeat: run the instruction again
+        jump.d(start); end
+
+# NAME_body is the memory work of one element. string() makes NAME_1 (once), NAME_l (loop) and the instruction from it
+%macro movs_body
+mdr = [esi.a]
+es:[edi.a] = mdr
+%end
+%macro stos_body
+es:[edi.a] = eax
+%end
+%macro lods_body
+mdr = [esi.a]
+eax = mdr
+%end
+%macro scas_body
+mdr = es:[edi.a]
+flags = eax cmp mdr
+%end
+%macro cmps_body
+mdr = [esi.a]
+t0 = mdr
+mdr = es:[edi.a]
+flags = t0 cmp mdr
+%end
+%macro ins_body
+mdr = rmw es:[edi.a]
+mdr = io[t0]
+es:[edi.a] = mdr
+%end
+%macro outs_body
+mdr = [esi.a]
+io[t0] = mdr
+%end
+%macro string(name, last, both=0, cond=0, port=0)               # last: index step at the end; both: DI steps before; cond: ZF ends the loop; port: DX
+{name}_1:
+        {name}_body
+        %if both
+        next_di
+        %end
+        {last}; end
+{name}_l:
+        {name}_body
+        %if cond
+        %if both
+        next_di
+        %end
+        {last}
+        ecx.a, tst = ecx - 1
+        if tst.z:
+            end
+        if repz:
+            unless zf:
+                end
+            else goto {name}_c
+        else:
+            if zf:
+                end
+            else goto {name}_c
+{name}_c:
+        if event goto rstrt else {name}_l
+        %else
+        ecx.a, tst = ecx - 1
+        %if both
+        next_di; if event:
+            {last}; if tst.z:
+                end
+            else goto rstrt
+        else:
+            {last}; if tst.z:
+                end
+            else goto {name}_l
+        %else
+        {last}; if event:
+            if tst.z:
+                end
+            else goto rstrt
+        else:
+            if tst.z:
+                end
+            else goto {name}_l
+        %end
+        %end
+insn {name}
+    %if port
+    t0.d = zx16(edx)
+    call iochk
+    %end
+    if rep:
+        tst.a = ecx
+        if tst.z:
+            end
+        else goto {name}_l
+    else goto {name}_1
+%end
+string(movs, next_si, both=1)
+string(stos, next_di)
+string(lods, next_si)
+string(scas, next_di, cond=1)
+string(cmps, next_si, both=1, cond=1)
+string(ins, next_di, port=1)
+string(outs, next_si, port=1)
+
+%include "decode.uasm"

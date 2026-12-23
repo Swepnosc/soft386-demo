@@ -1,0 +1,72 @@
+[    0.000 ms] POST 00
+[    0.009 ms] POST 01
+[    4.501 ms] POST 02
+[   53.470 ms] POST 03
+[   53.472 ms] POST 10
+[   53.612 ms] POST 11
+[   56.278 ms] POST 12
+[   57.152 ms] POST 13
+[   60.458 ms] POST 14
+[   60.986 ms] POST 15
+[  272.156 ms] kernel banner   clocks 14696448, instructions 1509725, SD blocks read 355 written 0
+[  282.169 ms] partition found   clocks 15237120, instructions 1588803, SD blocks read 356 written 0
+[  374.708 ms] HIMEMX   clocks 20234240, instructions 2348803, SD blocks read 375 written 0
+[  393.519 ms] UMBM   clocks 21250048, instructions 2500854, SD blocks read 381 written 0
+[  419.916 ms] buffers in HMA   clocks 22675456, instructions 2675515, SD blocks read 381 written 0
+[  557.663 ms] FreeCOM   clocks 30113792, instructions 3427820, SD blocks read 554 written 0
+[  583.452 ms] prompt   clocks 31506432, instructions 3679265, SD blocks read 555 written 0
+[ 1156.589 ms] ---- screen
+| Fast A20 method used
+| UMBM: Upper Memory Blocks: D000-EFFF
+| Kernel: allocated 46 Diskbuffers = 24472 Bytes in HMA
+| 
+| FreeCom version 0.86 - WATCOMC - XMS_Swap [Dec 30 2024 22:10:51]
+| C:\>ver
+| 
+| FreeCom version 0.86 - WATCOMC - XMS_Swap [Dec 30 2024 22:10:51]
+| C:\>mem
+| 
+| Memory Type         Total      Used       Free
+| ----------------  --------   --------   --------
+| Conventional          640K        19K       621K
+| Upper                 128K         3K       125K
+| Reserved              256K       256K         0K
+| Extended (XMS)      6,912K       159K     6,753K
+| ----------------  --------   --------   --------
+| Total memory        7,936K       437K     7,499K
+| 
+| Total under 1 MB      768K        22K       746K
+| 
+| Largest executable program size       621K (635,952 bytes)
+| Largest free upper memory block       125K (127,584 bytes)
+| FreeDOS is resident in the high memory area.
+| C:\>
+[ 6741.106 ms] ---- screen
+| m386 DOS machine self test
+| Memory below 640 KB: 640 KB, XMS free: 6753 KB, CPU: real mode
+| Mode 13h: 552 full screens a second. Mode X 320x240: 61 page flips a second
+| Timer set to 1000 Hz: 989 interrupts a second
+| AdLib (OPL2) at 388h: found
+| Sound Blaster at 220h: DSP version 2.1, 4000 samples at 11111 Hz took 360 ms
+| File of 512 KB: written at 517 KB/s, read at 2330 KB/s, contents equal
+| Keyboard: press a key ... scan codes 1E 9E
+| End of self test
+| C:\>
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+| 
+[ 6741.409 ms] end   clocks 364036096, instructions 37119414, SD blocks read 2734 written 1031
+end 6741.713 ms, clocks 364052481, instructions 37121570, halted 0.0%, frames 459, SDRAM errors 0 | SD commands 575 blocks read 2734 written 1031 errors 0 shortest clock 37 ns high speed | 1.47 Mclk/s | CS base 000FFFF0 EIP 000014F3
+exit 0

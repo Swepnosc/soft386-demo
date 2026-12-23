@@ -1,0 +1,10 @@
+kind; total; crossing a dword
+LOCK prefix, memory operand; 10; 0
+XCHG with memory; 66; 0
+descriptor load into a segment register; 10695; 0
+  of these, Accessed bit was still 0; 6; 0
+page directory entry, A 0->1; 0; 0
+page table entry, A 0->1; 146; 0
+page table entry, D 0->1; 31; 0
+TSS descriptor, busy bit; 2; 0
+operand sizes 1/2/4: LOCK 0/0/10, XCHG 0/0/66

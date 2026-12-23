@@ -1,0 +1,14 @@
+ddcaac241043af6de4bd4300373f6798  rtl/t386.v
+71fe7bbb85fd8a5e22fde3616b75c7af  rtl/t386_biu.v
+109332a153b10b96c201353dc24c93aa  rtl/t386_core.v
+5d0a85aa0808e2c6f100315565fe84d6  rtl/t386_dbg.v
+4d5b4829ab097f4f75cf0bdd65c2dc4a  rtl/t386_exec.v
+4599f545107969df398d5b00fc5cf006  rtl/t386_front.v
+5ea2fb1d32ec297667db06e6d2ee2c48  rtl/t386_mem.v
+473cc77387fb8894ff8a705ee2a6e2c1  rtl/t386_muldiv.v
+9d0ddbfc73ec31cf8cb37d9614312ab7  rtl/t386_prims.v
+e4744a68b98edd75f3c7886437d39671  rtl/t386_seq.v
+bb533a135fa701bac1d57c4b41d2a040  ucode/t386.uasm
+2f5045ed37481840a1dea184ebd56eed  ucode/decode.uasm
+d50fd57728b02a19f2e5b4c18afc38cc  ucode/t386.def
+121ba4a577ce48bd334e8eade905257a  ucode/uasmc.py

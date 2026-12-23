@@ -1,0 +1,10 @@
+wait C:\>
+type mem\r
+sleep 500
+text
+type cd \\vitetris\rtetris\r
+wait 1-Player
+mark tetris under jemm386
+sleep 60
+shot jemm1
+quit

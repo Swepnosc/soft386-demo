@@ -1,0 +1,68 @@
+# Results of the DOS machine. The present ones first (23 December 2026, afternoon), then the version of that morning, then the first version (22 December).
+# Yosys 0.72 (pyosys, memory -nosat, -nowidelut), GW2AR-LV18QN88C8/I7, real pads and PLLs (top_dos20k.v). Fmax is clock 'clk' after routing.
+
+# ---- 23 December, afternoon: the core of ../core.md5 (2,000 words, queue of 16 bytes, flags of DIV and IDIV and POPA as on a 386EX), rtl/dsb.v with the DMA address connected, the real boot ROM
+# synthesis                             LUT   ALU   L+A    SSRAM  FF    BSRAM  Logic
+A   SND=1 OPL=1, amplifier, PS/2        8384  1439  9823   154    4205  24     10747
+B   A with HDMI_AUDIO                   8760  1561  10321  170    4694  24     11341
+C   B with PIC2=1 UART=1                8983  1622  10605  170    4862  24     11625
+# Logic of build A by block (bud.py): cpu 5723, opl2 1675, vga 1396, sound 533, sdram 317, io 299, dvi 223, keyboard 116, pit 124 + 97, pic 163, bus 58, clocks 23
+# yowasp-yosys instead of pyosys gives 9823 too; the v3 circuit gives 9767 with pyosys and 9721 with yowasp-yosys, so differences of 50 mean little.
+
+# place and route of A at target 54 MHz, nextpnr 0.11.1.89.post871.dev0
+seed   CLS            Fmax
+1      6364 (61.4%)   53.35 MHz   misses
+2      6412 (61.8%)   51.22 MHz   misses
+3      6411 (61.8%)   55.65 MHz   meets
+4      not counted    53.29 MHz   misses
+# Longest path of seeds 1 and 2: inside the CPU, TLB data -> tag comparison -> stall decision -> decoder and operand registers; seed 3: CPU bus unit -> VGA window -> SDRAM controller -> CPU data register.
+# The same circuit with names and order of the cells shuffled before mapping, one placement each: 56.18, 54.06, 56.99 MHz (the core of v3: 54.94, 58.66, 58.21). Its mean is 1.5 MHz lower,
+# the spread close to 4 MHz: a slightly slower circuit is not shown and not ruled out.
+
+# ---- 23 December, morning: an earlier core, dsb.v before its DMA address was connected, and the real boot ROM
+# synthesis                             LUT   ALU   L+A    SSRAM  FF    BSRAM  Logic
+A   SND=1 OPL=1, amplifier, PS/2        8322  1445  9767   154    4205  24     10691
+B   A with HDMI_AUDIO                   8730  1562  10292  170    4694  24     11312
+C   B with PIC2=1 UART=1                8950  1617  10567  170    4862  24     11587
+# Logic of build A by block (bud.py): cpu 5684, opl2 1685, vga 1400, sound 592, sdram 280, io 276, dvi 223, keyboard 134, pit 129 + 91, pic 107, bus 63, clocks 27
+
+# place and route of A at target 54 MHz, nextpnr 0.11.1.89.post871.dev0
+seed   CLS            Fmax
+1      6425 (62.0%)   52.55 MHz   misses
+2      6348 (61.2%)   52.70 MHz   misses
+3      6322 (61.0%)   56.75 MHz   meets
+4      6304 (60.8%)   56.97 MHz   meets
+# Longest path: seeds 1 to 3 inside the CPU, TLB data -> fault and stall decision -> decoder registers; seed 4 VGA window -> SDRAM controller -> bus -> CPU data register.
+# This nextpnr does not time MULT36X36, so the paths into the multiplier are unchecked. Gowin EDA was not run.
+
+# ---- 22 December: the first version. Its Fmax figures (74 to 90 MHz) are gone: nextpnr 0.11.1.post826 does not time LUT1 to LUT3 on this chip.
+# For the same reason the 64.8 MHz build is gone. Areas do not depend on that; CLS are placements of the old tool, seed 1.
+# core of 17:53 (t386.v md5 a7a1719d), stand-in data in the boot ROM
+build                                   LUT   ALU   L+A    SSRAM  FF    BSRAM  Logic    CLS
+A   SND=1 OPL=1, amplifier, PS/2        8016  1413  9429   154    3989  24     10353    6108 (58.9%)
+B   A with HDMI_AUDIO                   8371  1519  9890   170    4478  24     10910    6899 (66.5%)
+C   B with PIC2=1 UART=1                8572  1585  10157  170    4646  24     11177    7033 (67.8%)
+-   A with PIC2=1 UART=1                8195  1474  9669   154    4157  24     synthesis only
+-   SND=0                               6669  955   7624   73     3044  22     synthesis only
+# The older approach (vgaF, 15184 LUT+ALU, same OPL2 block): no legal placement.
+# unit synthesis, ports left as ports: dvga 1411 LUT+ALU, 10 SSRAM, 536 FF, 2 BSRAM (tang20k-pcxt vga: 5170, 160, 1223, 8); dmem 198 / 3 / 143; dvi 235 / 0 / 90
+# Logic of build A by block: cpu 5345, vga 1367, opl2 1684, sound 620, io 360, keyboard 121, pic 108, pit 89 + 84, sdram 284, dvi 223, bus 45, clocks 23
+# core of 19:29 (t386.v md5 1d5433fa: breakpoints, #GP at the CS limit) and the real boot ROM, before and after the changes that the BIOS needed
+# (port 92h readable, refresh bit at 15.086 us, D0000-EFFFF writable). soc_sim.sh t1 250 and OPL=1 t2 110 print the same lines on both.
+before                                  8234  1451  9685   154    4201  24     10609    6584 (63.5%)
+after                                   8220  1445  9665   154    4202  24     10589    6480 (62.5%)
+
+# ---- sim/t1.asm, clocks between POST codes. Old: the core of 22 December behind the 32-to-16-bit shim, bridge and VGA of an earlier prototype (vgaF) at 50.4 MHz,
+# memory model with 6 clocks a word and 12 a burst. First: this machine at 54 MHz with the SDRAM model and the same core. Now: with the present core of 23 December, afternoon.
+# The core of the morning: 81048, 158998, 165388, 237093, 20258, 1390117, 260834, 1872001.
+operation                               old clk     ms      first clk   ms      now clk     ms      now/first
+13h fill, rep stosd, 64000 bytes        287468      5.70    96721       1.79    81105       1.50    0.839
+RAM to 13h, rep movsd, 64000 bytes      448007      8.89    175564      3.25    159041      2.95    0.906
+RAM to RAM, rep movsd, 64000 bytes      435856      8.65    181309      3.36    165415      3.06    0.912
+13h to RAM, rep movsd, 64000 bytes      576067      11.43   251324      4.65    237356      4.40    0.944
+Mode Y clear, 16000 bytes in 4 planes   63996       1.27    24032       0.45    20263       0.38    0.843
+RAM to 4 planes, byte loop              1897214     37.64   1524915     28.24   1396479     25.86   0.916
+latch copy, rep movsb, 16000 bytes      280106      5.56    276538      5.12    260752      4.83    0.943
+Doom column loop, 53760 pixels          2156947     42.80   2088126     38.67   1872050     34.67   0.897
+# Doom column loop: load wait 19112 (first) and 19137 (now), stores on the bus 101715 and 96516
+# display share of the SDRAM: 2.2% in 13h and Mode Y, about 12% in the text test

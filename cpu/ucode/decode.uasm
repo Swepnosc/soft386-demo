@@ -1,0 +1,233 @@
+# decode.uasm : the decode table. The same for both notations.
+#   op  OPCODE  attributes  instruction         OPCODE: 8D, 0F A3, 88+w (byte form, then word or dword form), 40+r (register in the opcode), 70+cc, 91..97
+#   op  OPCODE  attributes  group G             ModRM.reg chooses among the rows  grp G/reg
+# Attributes are in t386.def. alu= is the operation that <op> stands for. What no row names is #UD.
+
+%for i, f in (0, +), (1, |), (2, +c), (3, -c), (4, &), (5, -), (6, ^)
+op  {i*8+0:02X}+w   /r alu={f} lock         alu_rm_r
+op  {i*8+2:02X}+w   /r alu={f}              alu_r_rm
+op  {i*8+4:02X}     alu={f} byte imm8s      alu_a_i
+op  {i*8+5:02X}     alu={f} immv            alu_a_i
+grp 1/{i}           alu={f} lock            alu_rm_i
+%end
+op  38+w   /r alu=cmp                   cmp_rm_r
+op  3A+w   /r alu=cmp                   cmp_r_rm
+op  3C     alu=cmp byte imm8s           cmp_a_i
+op  3D     alu=cmp immv                 cmp_a_i
+grp 1/7    alu=cmp                      cmp_rm_i
+%for page, a in ('', 06), ('', 0E), ('', 16), ('', 1E), (0F, A0), (0F, A8)
+op  {page} {a}                          push_sr
+%end
+%for page, a in ('', 07), ('', 1F), (0F, A1), (0F, A9)
+op  {page} {a}                          pop_sr
+%end
+op  17                                  pop_ss
+op  27     alu=+                        daa             # DAA, DAS, AAA, AAS
+op  2F     alu=-                        daa
+op  37     alu=+                        aaa
+op  3F     alu=-                        aaa
+op  40+r                                inc
+op  48+r                                dec
+op  50+r                                push_r
+op  58+r                                pop_r
+op  60                                  pusha
+op  61                                  popa
+op  62     /r                           bound
+op  63     /r prot                      arpl
+op  68     immv                         push_i
+op  6A     imm8s                        push_i
+op  69     /r immv                      imul_r_rm_i
+op  6B     /r imm8s                     imul_r_rm_i
+op  6C+w                                ins
+op  6E+w                                outs
+op  70+cc  imm8s                        jcc
+op  80     byte imm8s                   group 1
+op  81     immv                         group 1
+op  82     byte imm8s                   group 1
+op  83     imm8s                        group 1
+op  84+w   /r alu=&                     cmp_rm_r        # TEST
+op  86+w   /r lock                      xchg
+op  88+w   /r                           mov_rm_r
+op  8A+w   /r                           mov_r_rm
+op  8C                                  group 9
+grp 9/0..5                              mov_r_sr
+op  8D     /r                           lea
+op  8E                                  group 10
+grp 10/0                                mov_sr
+grp 10/2                                mov_ss
+grp 10/3..5                             mov_sr
+op  8F                                  group 12
+grp 12/0                                pop_rm
+op  90                                  nop
+op  91..97 opreg                        xchg_a
+op  98                                  cwde
+op  99                                  cdq
+op  9A     ptr                          callf
+op  9B                                  wait
+op  9C     vmiopl                       pushf
+op  9D     vmiopl                       popf
+op  9E                                  sahf
+op  9F                                  lahf
+op  A0     byte moffs                   mov_a_mo
+op  A1     moffs                        mov_a_mo
+op  A2     byte moffs                   mov_mo_a
+op  A3     moffs                        mov_mo_a
+op  A4+w                                movs
+op  A6+w                                cmps
+op  A8     byte imm8s                   test_a
+op  A9     immv                         test_a
+op  AA+w                                stos
+op  AC+w                                lods
+op  AE+w                                scas
+op  B0+r   byte imm8s                   mov_rm_i
+op  B8+r   immv                         mov_rm_i
+op  C0     byte imm8u                   group 2
+op  C1     imm8u                        group 2
+op  D0+w                                group 3
+op  D2+w                                group 4
+%for g, x in (2, i), (3, 1), (4, c)
+grp {g}/0  alu=rol                      sh_{x}
+grp {g}/1  alu=ror                      sh_{x}
+grp {g}/2  alu=2                        rcl_{x}
+grp {g}/3  alu=rcr                      rcr_{x}
+grp {g}/4  alu=<<                       sh_{x}
+grp {g}/5  alu=>>                       sh_{x}
+grp {g}/6  alu=<<                       sh_{x}
+grp {g}/7  alu=>>>                      sh_{x}
+%end
+op  C2     imm16                        ret_i
+op  C3                                  ret
+op  C4     /r                           les
+op  C5     /r                           lds
+op  C6     byte imm8s                   group 13
+op  C7     immv                         group 13
+grp 13/0                                mov_rm_i
+op  C8     imm16_8                      enter
+op  C9                                  leave
+op  CA     imm16                        retf_i
+op  CB                                  retf
+op  CC                                  int3
+op  CD     imm8u vmiopl                 intn
+op  CE                                  into
+op  CF     vmiopl                       iret
+op  D4     imm8u                        aam
+op  D5     imm8u                        aad
+op  D6                                  salc
+op  D7                                  xlat
+# x87 escapes: only FNSTCW m16 (D9/7), FNSTSW m16 (DD/7) and FNSTSW AX (DF/4) do something
+%for a in D8, DA, DB, DC, DE
+op  {a}    /r                           esc
+%end
+op  D9                                  group 20 esc
+op  DD                                  group 21 esc
+op  DF                                  group 22 esc
+%for g in 20, 21
+grp {g}/0..6                            esc
+grp {g}/7                               fst16
+%end
+grp 22/0..3                             esc
+grp 22/4                                fstax
+grp 22/5..7                             esc
+op  E0     imm8s                        loopne
+op  E1     imm8s                        loope
+op  E2     imm8s                        loop
+op  E3     imm8s                        jcxz
+op  E4     byte imm8u                   in_i
+op  E5     imm8u                        in_i
+op  E6     byte imm8u                   out_i
+op  E7     imm8u                        out_i
+op  E8     immv early                   call
+op  E9     immv early                   jmp
+op  EA     ptr                          jmpf
+op  EB     imm8s early                  jmp
+op  EC+w                                in_dx
+op  EE+w                                out_dx
+op  F1                                  icebp
+op  F4     cpl0                         hlt
+op  F5                                  cmc
+op  F6     byte                         group 5
+op  F7                                  group 6
+%for g, k, b in (5, imm8s, b), (6, immv, '')
+grp {g}/0..1 {k}                        test_i
+grp {g}/2  lock                         not
+grp {g}/3  lock                         neg
+grp {g}/4                               mul{b}
+grp {g}/5                               imul{b}
+grp {g}/6                               div{b}
+grp {g}/7                               idiv{b}
+%end
+op  F8                                  clc
+op  F9                                  stc
+op  FA     iopl                         cli
+op  FB     iopl                         sti
+op  FC                                  cld
+op  FD                                  std
+op  FE     byte                         group 8
+op  FF                                  group 7
+%for g in 7, 8
+grp {g}/0  lock                         inc
+grp {g}/1  lock                         dec
+%end
+grp 7/2                                 call_rm
+grp 7/3                                 callf_m
+grp 7/4                                 jmp_rm
+grp 7/5                                 jmpf_m
+grp 7/6                                 push_rm
+
+# ---------------------------------------------------------------- 0F page
+op  0F 00                               group 11
+grp 11/0   prot                         sldt
+grp 11/1   prot                         str
+grp 11/2   prot0                        lldt
+grp 11/3   prot0                        ltr
+grp 11/4   prot                         verr
+grp 11/5   prot                         verw
+op  0F 01                               group 14
+grp 14/0                                sgdt
+grp 14/1                                sidt
+grp 14/2   cpl0                         lgdt
+grp 14/3   cpl0                         lidt
+grp 14/4                                smsw
+grp 14/6   cpl0                         lmsw
+op  0F 02  /r prot                      lar
+op  0F 03  /r prot                      lsl
+op  0F 06  cpl0                         clts
+op  0F 20  dword regonly                group 16
+op  0F 21  dword regonly                group 18
+op  0F 22  dword regonly                group 17
+op  0F 23  dword regonly                group 19
+op  0F 24  /r dword regonly cpl0        rd_tr
+op  0F 26  /r dword regonly cpl0        wr_tr
+%for r in 0, 2, 3
+grp 16/{r} cpl0                         rd_cr{r}
+grp 17/{r} cpl0                         wr_cr{r}
+%end
+%for r, n in (0, 0), (1, 1), (2, 2), (3, 3), (4, 6), (5, 7), (6, 6), (7, 7)       # DR4 and DR5 are DR6 and DR7
+grp 18/{r} cpl0                         rd_dr{n}
+grp 19/{r} cpl0                         wr_dr{n}
+%end
+op  0F 80+cc immv                       jcc
+op  0F 90+cc /r byte                    setcc
+op  0F A3  /r                           bt
+op  0F A4  /r imm8u                     shld_i
+op  0F A5  /r                           shld_c
+op  0F AB  /r alu=| lock                btx             # BTS
+op  0F AC  /r imm8u                     shrd_i
+op  0F AD  /r                           shrd_c
+op  0F AF  /r                           imul_r_rm
+op  0F B2  /r                           lss
+op  0F B3  /r alu=&~ lock               btx             # BTR
+op  0F B4  /r                           lfs
+op  0F B5  /r                           lgs
+op  0F B6  /r                           movzx8
+op  0F B7  /r                           movzx16
+op  0F BA  imm8u                        group 15
+grp 15/4                                bt_i
+grp 15/5   alu=| lock                   btx_i
+grp 15/6   alu=&~ lock                  btx_i
+grp 15/7   alu=^ lock                   btx_i
+op  0F BB  /r alu=^ lock                btx             # BTC
+op  0F BC  /r                           bsf
+op  0F BD  /r                           bsr
+op  0F BE  /r                           movsx8
+op  0F BF  /r                           movsx16

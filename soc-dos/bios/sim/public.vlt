@@ -1,0 +1,31 @@
+`verilator_config
+lint_off -rule WIDTH
+lint_off -rule UNOPTFLAT
+lint_off -rule CASEINCOMPLETE
+lint_off -rule BLKSEQ
+lint_off -rule UNUSED
+lint_off -rule DECLFILENAME
+lint_off -rule PINMISSING
+lint_off -rule MULTIDRIVEN
+public_flat_rd -module "t386" -var "dbg_ret"
+public_flat_rd -module "t386" -var "dbg_eip"
+public_flat_rd -module "t386_exec" -var "csb"
+public_flat_rd -module "t386_exec" -var "halt"
+public_flat_rd -module "t386_exec" -var "pe"
+public_flat_rd -module "t386_exec" -var "vm"
+public_flat_rd -module "t386_exec" -var "f_if"
+public_flat_rd -module "t386_mem" -var "trap"
+public_flat_rd -module "t386_mem" -var "tvec"
+public_flat_rd -module "ram_sdp" -var "m"
+public_flat_rd -module "dio" -var "pa"
+public_flat_rd -module "dio" -var "wb"
+public_flat_rd -module "dio" -var "rb"
+public_flat_rd -module "dio" -var "wr"
+public_flat_rd -module "dio" -var "rd"
+public_flat_rd -module "dsb" -var "dm_a"
+public_flat_rd -module "dsb" -var "dm_ack"
+public_flat_rd -module "dsb" -var "dm_q"
+public_flat_rd -module "dvga" -var "a_gfx"
+public_flat_rd -module "dvga" -var "c_sa"
+public_flat_rd -module "dvga" -var "c_ofs"
+public_flat_rw -module "dos_soc" -var "rom"

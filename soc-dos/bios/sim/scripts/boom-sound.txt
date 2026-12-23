@@ -1,0 +1,31 @@
+failon Violation
+wait C:\>
+type cd \\boom\rrem\r
+sleep 200
+type boom -warp 1 1 -skill 3\r
+wait ST_Init
+mark st_init
+waitgfx
+mark gfx
+sleep 2500
+shot boomF1
+key up down
+sleep 1500
+shot boomF2
+key up up
+key right down
+sleep 700
+key right up
+sleep 500
+shot boomF3
+key ctrl
+sleep 500
+shot boomF4
+sleep 1000
+key f10
+sleep 700
+type y
+waittext
+sleep 800
+text
+quit

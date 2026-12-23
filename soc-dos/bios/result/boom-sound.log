@@ -1,0 +1,117 @@
+[    0.000 ms] POST 00
+[    0.009 ms] POST 01
+[    4.501 ms] POST 02
+[   53.477 ms] POST 03
+[   53.479 ms] POST 10
+[   53.619 ms] POST 11
+[   56.284 ms] POST 12
+[   57.169 ms] POST 13
+[   60.502 ms] POST 14
+[   61.033 ms] POST 15
+[10749.490 ms] peek, instructions 86547504, SD blocks read 8587
+| GNU General Public License as published by the Free Software Foundation;        
+| either version 2, or (at your option) any later version.                        
+| C: HD1, Pri[ 1], CHS=    0-32-33, start=     1 MB, size=   124 MB               
+| HimemX 3.39 [03/12/25] (c) 1995 Till Gerken, 2001-2006 tom ehlert               
+| Fast A20 method used                                                            
+| UMBM: Upper Memory Blocks: D000-EFFF                                            
+| Kernel: allocated 46 Diskbuffers = 24472 Bytes in HMA                           
+|                                                                                 
+| FreeCom version 0.86 - WATCOMC - XMS_Swap [Dec 30 2024 22:10:51]                
+| C:\>cd \boom                                                                    
+| C:\BOOM>rem                                                                     
+| C:\BOOM>boom -warp 1 1 -skill 3                                                 
+| Looking in .                                                                    
+| IWAD found: ./doom.wad                                                          
+| Ultimate DOOM version                                                           
+|                          The Ultimate DOOM Startup v2.02                        
+|                                                                                 
+| Built on Oct  9 1999                                                            
+| V_Init: allocate screens.                                                       
+| M_LoadDefaults: Load system defaults.                                           
+| W_Init: Init WADfiles.                                                          
+|  adding ./doom.wad                                                              
+|                                                                                 
+| M_Init: Init miscellaneous info.                                                
+| R_Init: Init DOOM refresh daemon - [ ....               ]                       
+[11978.407 ms] peek, instructions 90956488, SD blocks read 11276
+| GNU General Public License as published by the Free Software Foundation;        
+| either version 2, or (at your option) any later version.                        
+| C: HD1, Pri[ 1], CHS=    0-32-33, start=     1 MB, size=   124 MB               
+| HimemX 3.39 [03/12/25] (c) 1995 Till Gerken, 2001-2006 tom ehlert               
+| Fast A20 method used                                                            
+| UMBM: Upper Memory Blocks: D000-EFFF                                            
+| Kernel: allocated 46 Diskbuffers = 24472 Bytes in HMA                           
+|                                                                                 
+| FreeCom version 0.86 - WATCOMC - XMS_Swap [Dec 30 2024 22:10:51]                
+| C:\>cd \boom                                                                    
+| C:\BOOM>rem                                                                     
+| C:\BOOM>boom -warp 1 1 -skill 3                                                 
+| Looking in .                                                                    
+| IWAD found: ./doom.wad                                                          
+| Ultimate DOOM version                                                           
+|                          The Ultimate DOOM Startup v2.02                        
+|                                                                                 
+| Built on Oct  9 1999                                                            
+| V_Init: allocate screens.                                                       
+| M_LoadDefaults: Load system defaults.                                           
+| W_Init: Init WADfiles.                                                          
+|  adding ./doom.wad                                                              
+|                                                                                 
+| M_Init: Init miscellaneous info.                                                
+| R_Init: Init DOOM refresh daemon - [ .......            ]                       
+[29108.300 ms] st_init   clocks 1571848192, instructions 187884407, SD blocks read 22838 written 8499
+[40181.029 ms] peek, instructions 276777533, SD blocks read 27482
+| V_Init: allocate screens.                                                       
+| M_LoadDefaults: Load system defaults.                                           
+| W_Init: Init WADfiles.                                                          
+|  adding ./doom.wad                                                              
+|                                                                                 
+| M_Init: Init miscellaneous info.                                                
+| R_Init: Init DOOM refresh daemon - [ .................. ]                       
+| R_InitData                                                                      
+| R_InitPlanes                                                                    
+| R_InitLightTables                                                               
+| R_InitSkyMap                                                                    
+| R_InitTranslationsTables                                                        
+|                                                                                 
+| P_Init: Init Playloop state.                                                    
+| I_Init: Setting up machine state.                                               
+| I_InitSound:  configured audio device                                           
+| I_InitSound: I_InitSound: sound module ready                                    
+| D_CheckNetGame: Checking network game status.                                   
+| startskill 2  deathmatch: 0  startmap: 1  startepisode: 1                       
+| player 1 of 1 (1 nodes)                                                         
+| S_Init: Setting up sound.                                                       
+| S_Init: default sfx volume 8                                                    
+| HU_Init: Setting up heads up display.                                           
+| ST_Init: Init status bar.                                                       
+|                                                                                 
+[40476.975 ms] gfx   clocks 2185756672, instructions 278518381, SD blocks read 27650 written 10261
+[50530.380 ms] ---- screen
+|  ............................................................................
+|  .                   B O O M - a DOOM engine modification                   ...
+|  .           Designed, implemented and presented to you by TeamTNT          . .
+|  ............................................................................ .
+|  .                                                                          . .
+|  . This is the Phase I release of the BOOM executable, a DOOM source code   ...
+|  . modification by TeamTNT.  Please review the text files for information   . .
+|  . about how to play with and edit for the new engine features.             . .
+|  .                                                                          . .
+|  .             (C) Copyright 1998, TeamTNT - All rights reserved            . .
+|  . ........................................................................ . .
+|  . .                                                                      . . .
+|  . .                           Thanks for playing!                        . . .
+|  . .                                                                      . . .
+|  . ........................................................................ . .
+|  .    DOOM is Copyright (C) id Software and the source is modified with     . .
+|  .      their permission based on the public release in December 1997.      . .
+|  .                                                                          . .
+|  .           Keep up with TeamTNT goings on.  See our web page at:          . .
+|  .                         <http://www.teamtnt.com>                         . .
+|  .                                                                          . .
+|  ............................................................................ .
+|    ............................................................................
+| 
+| 
+end 50530.683 ms, clocks 2728656897, instructions 367407118, halted 0.0%, frames 3550, SDRAM errors 0 | SD commands 25120 blocks read 28525 written 11200 errors 0 shortest clock 37 ns high speed | 0.86 Mclk/s | CS base 000FFFF0 EIP 000017B2

@@ -1,0 +1,10 @@
+#!/bin/sh
+/bin/mount -t proc proc /proc
+echo
+echo "== m386 Linux machine =="
+/bin/uname -a
+/bin/cat /proc/cpuinfo | /bin/grep -E "family|model|fdiv|fpu |wp|bogo"
+/bin/free
+/bin/cat /proc/interrupts
+echo "== shell =="
+exec /bin/sh

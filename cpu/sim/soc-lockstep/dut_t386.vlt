@@ -1,0 +1,13 @@
+`verilator_config
+public_flat_rd -module "t386_seq" -var "dgo"
+public_flat_rd -module "t386_seq" -var "iack"
+public_flat_rd -module "t386_exec" -var "ic"
+public_flat_rd -module "t386_seq" -var "adv1"
+public_flat_rd -module "t386_seq" -var "kill1"
+public_flat_rd -module "t386_seq" -var "x_start"
+public_flat_rd -module "t386_exec" -var "eflags"
+public_flat_rd -module "t386_exec" -var "pe"
+public_flat_rd -module "t386_exec" -var "pg"
+public_flat_rd -module "t386_exec" -var "cr0m"
+public_flat_rd -module "ram_sdp" -var "m"
+public_flat_rd -module "soc_bus" -var "io_*"

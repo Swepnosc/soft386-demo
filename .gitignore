@@ -1,0 +1,14 @@
+# Build output
+cpu/build/
+soc-linux/pnr/build/
+soc-linux/sim/obj_*/
+soc-dos/bios/bin/
+__pycache__/
+*.fs
+
+# Linux kernel, initramfs and disk image (GPL programs, built locally)
+soc-linux/boot/images/*
+!soc-linux/boot/images/README.md
+
+# System files
+.DS_Store

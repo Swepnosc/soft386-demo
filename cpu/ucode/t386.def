@@ -1,0 +1,279 @@
+# t386.def : what the microcode and the hardware agree on. The assembler, the checks and the constants for the RTL come from this file.
+# Numbers are decimal, or hexadecimal with 0x. im&M=V says that an operation needs V in the bits M of the field im.
+
+# ---------------------------------------------------------------- the 72-bit word: field, lowest bit, width, value when nothing sets it
+field nx  0 11 0        # next address
+field cn 11  5 0        # condition: bit 0 of nx becomes 1 when it holds
+field sq 16  2 0        # sequencing
+field ra 18  6 0        # A operand
+field rb 24  6 0        # B operand, when it is a register
+field rd 30  6 0x3F     # destination register, 3Fh none
+field am 36  1 0        # ALU operation comes from the decode table
+field al 37  4 8        # ALU operation
+field sz 41  2 0        # size
+field fl 43  2 0        # program flags written
+field bs 45  3 0        # B operand: register, constant or another source
+field im 48  8 0        # constant and modifiers
+field me 56  3 0        # memory operation
+field ag 59  3 0        # address
+field sg 62  3 0        # segment
+field rs 65  1 0        # the destination takes the address, not the ALU
+field ms 66  6 0        # special operation
+
+sq 1 end
+sq 2 ret
+sq 3 call
+sz 0 op                 # operand size of the instruction; no suffix
+sz 1 d
+sz 2 w
+sz 3 b
+
+# ---------------------------------------------------------------- operands
+reg 0  eax ecx edx ebx esp ebp esi edi
+reg 8  t0 t1 t2 t3 t4 t5 t6 t7
+reg 16 cr3 cr2 xv xe xs xn xc zero      # xv vector of the event, xe error code (-1 none), xs selector for error codes, xn state of the delivery,
+                                        # xc vector of selector faults: 13, or 10 while a stack or a task is being changed
+reg 24 es cs ss ds fs gs tr ldt         # selectors
+reg 32 rm reg base idx sreg useg        # by ModRM: register operands, address registers, selector of ModRM.reg; useg: selector of the segment named by useseg()
+areg 0x3F mdr                           # A side only
+
+bs 1 const
+bs 2 imm                                # immediate of the instruction
+bs 3 mdr                                # data of the last load
+bs 4 target                             # target of a relative jump
+bs 5 special
+bs 6 disp                               # displacement or second immediate
+bs 7 size      im&1=0                   # 1, 2 or 4 by operand size
+bs 7 step      im&1=1                   # same, negative when DF is set
+
+# read with bs=special, number in im[7:4]. Waits for the multiplier, shifter and divider
+spec 0  next                            # EIP of the next instruction
+spec 1  eflags     im&1=0
+spec 1  eflags_rf  im&1=1               # with RF set
+spec 2  shifted                         # result of the shifter
+spec 3  quot prodlo
+spec 4  rem prodhi
+spec 5  fault_lin
+spec 6  fault_code
+spec 7  start                           # EIP of this instruction
+spec 8  fetch_lin
+spec 9  fetch_code
+spec 10 .base                           # of a segment cache entry: seg[x].base
+spec 11 .limit
+spec 12 .attr                           # laid out like the high dword of a descriptor
+spec 13 cr0
+spec 14 cpl
+spec 15 event      im&1=0               # 0 debug, 1 NMI, 2 INTR
+spec 15 event_dr6  im&1=1
+
+# ---------------------------------------------------------------- ALU. The operators stand between two operands, f() takes B
+alu 0  +
+alu 1  |
+alu 2  +c
+alu 3  -c
+alu 4  &
+alu 5  -
+alu 6  ^
+alu 7  cmp                              # subtracts; for flags only
+alu 8  pass                             # B
+alu 9  &~
+alu 10 rev()    im&3=0                  # bit order reversed
+alu 10 log2()   im&3=1                  # number of the only bit set
+alu 10 swap()   im&3=2                  # halfwords exchanged
+alu 10 onehot() im&3=3                  # 1 << B[4:0]
+alu 11 A()                              # passes A and leaves B to another operation of the line
+alu 12 sx8()
+alu 13 sx16()
+alu 14 zx8()
+alu 15 zx16()
+shift 0 rol                             # same field, for the shifter
+shift 1 ror
+shift 3 rcr
+shift 4 <<
+shift 5 >>
+shift 7 >>>
+fl 1 flags
+fl 2 flags.nc                           # CF stays; a logic operation also leaves OF and AF
+fl 3 flags.sh                           # from the shifter
+
+# ---------------------------------------------------------------- memory
+me 1 load
+me 2 store
+me 3 rmw                                # load that also checks that it can be written
+me 4 in
+me 5 out
+me 6 store1                             # stores at once unless the address has an index
+ag 0 [ea]                               # address held from the last memory operation
+ag 1 [modrm]                            # A base, B index, displacement
+ag 2 [A-width]                          # width of this line
+ag 3 [A+const]
+ag 4 [A]
+ag 5 [A.a]                              # cut to the address size; without memory operation: the destination has the address size, a jump beside it keeps its own
+ag 6 [A-size]                           # operand size of the instruction
+ag 7 [ea+B]
+sg 0 cur                                # segment of the memory operand, or the one of useseg()
+sg 1 ss                                 # also: the destination has the width of the stack
+sg 2 es
+sg 3 idt
+sg 4 dt                                 # GDT or LDT, by table()
+sg 5 tss
+sg 6 nss                                # new stack while one is being built
+sg 7 index                              # im[3:0] names the entry
+segent 0  es cs ss ds fs gs
+segent 7  dr01 gdt idt ldt tr dr23 dr67 tmp tmp2        # dr01: DR0 is the base, DR1 the limit
+
+# ---------------------------------------------------------------- special operations, one a line: number, name in the RTL, how it is written
+#   f(A,B)  uses operands        d=  takes the ALU result        seg=f(A,B)  writes a segment cache entry        S is the number of a segment
+#   last: only with end          alone: not with end, the next instruction would start before it counts
+ms 1  JMP    jump(B)           im&8=0    last
+ms 1  JMP    jump_again(B)     im&8=8    last          # to the next instruction, whose own fetch is checked: decode it again
+ms 2  MULF   mulflags()                                # CF and OF of the product
+ms 3  JCC    jcc(B)                      last
+ms 4  MULU   mulu(A,B)
+ms 5  MULS   muls(A,B)
+ms 6  SHIFT  shifter=
+ms 7  DIVL   dividend(A,B)                             # high, low
+ms 8  DIVG   divide(B)
+ms 9  SGD    seg=desc(A,B)                             # high and low dword of a descriptor
+ms 10 SGR    seg=real(B)       im&0x80=0               # base from a selector; limit and rights stay, or become those of V86 when VM is set
+ms 10 SGR    seg=realfull(B)   im&0x80=0x80            # sets the limit and rights too
+ms 11 CR0    cr0=                        alone
+ms 12 SGW    seg=raw(A,B)                              # base, limit
+ms 12 SGW    seg=rawtask(A,B)  im&0xF0=0x10            # DR7 in a task switch: L0-L3 and LE become 0
+ms 13 CR3    pdbr=                       alone         # and empties the TLB
+ms 14 FLG    eflags16=         im&7=0    alone
+ms 14 FLG    eflags_arith=     im&7=1    alone         # CF PF AF ZF SF
+ms 14 FLG    eflags32=         im&7=2    alone         # also RF and VM
+ms 14 FLG    eflags_task16=    im&7=4    alone         # without privilege checks
+ms 14 FLG    eflags_task32=    im&7=6    alone
+ms 15 SETSEG useseg(S)         im&8=0    alone         # cur is this segment from now on
+ms 15 SETSEG useseg_reg()      im&15=8   alone         # the one of ModRM.reg
+ms 16 FOP    clc()             im&31=0
+ms 16 FOP    stc()             im&31=1
+ms 16 FOP    cli()             im&31=2   alone
+ms 16 FOP    sti()             im&31=3   alone
+ms 16 FOP    cld()             im&31=4
+ms 16 FOP    std()             im&31=5
+ms 16 FOP    cmc()             im&31=6
+ms 16 FOP    trapclr()         im&31=7   alone         # TF NT VM RF become 0
+ms 16 FOP    nmi_ok()          im&31=8   alone         # NMI may come again
+ms 16 FOP    inhibit()         im&31=9   alone         # no event before the instruction after next
+ms 16 FOP    nss_begin()       im&31=10  alone         # nss is now the other SS entry
+ms 16 FOP    nss_commit()      im&31=11  alone         # and becomes ss
+ms 16 FOP    entered()         im&31=12  alone         # event delivery starts
+ms 16 FOP    shutdown()        im&31=13  alone
+ms 16 FOP    tfrf_clr()        im&31=14  alone
+ms 16 FOP    rf_keep()         im&31=15  alone         # RF as the instruction found it
+ms 17 HLT    halt()                      alone
+ms 18 SETSZ  opsize16()        im=1      alone
+ms 18 SETSZ  opsize32()        im=2      alone
+ms 18 SETSZ  opsize_gate(B)    im=0x80   alone         # by bit 11 of a gate
+ms 19 CPL    cpl_rpl(B)        im&1=0    alone         # CPL = B[1:0]
+ms 19 CPL    cpl_dpl(B)        im&1=1    alone         # CPL = B[14:13]
+ms 20 INTA   inta                                      # written as inta[A]
+ms 21 CHKJ   chkjump()                                 # faults when the jump that the decoder made leaves the CS limit
+ms 22 SETIP  start=                      alone
+ms 23 CFOF   cfof=                                     # CF and OF of this addition
+ms 24 TI     table(B)                                  # dt is the LDT when bit 2 is set
+ms 25 TST    tst=                                      # zero and carry of the result, for the conditions tst.z and tst.c
+ms 26 LOCK   lock                                      # written before a load: the read of a locked read and write that has no LOCK prefix
+
+# ---------------------------------------------------------------- conditions. A and B are the operand registers, which hold the operands of the line before
+cond 1  cc                              # condition of Jcc and SETcc
+cond 2  prot                            # protected mode outside V86
+cond 3  vm
+cond 4  cpl0
+cond 5  rep
+cond 6  zf
+cond 7  cf
+cond 8  sf
+cond 9  o32
+cond 10 a32
+cond 11 repz                            # F3 rather than F2
+cond 12 event
+cond 13 iopl                            # CPL <= IOPL
+cond 14 pe
+cond 15 mem                             # memory form of the instruction
+cond 16 B[n]           im&0x3F=n        # also written B & 2^n
+cond 16 present(B)     im&0x3F=15       # bits of the high dword of a descriptor or gate
+cond 16 is32(B)        im&0x3F=11       # 386 gate or TSS
+cond 16 accessed(B)    im&0x3F=8
+cond 16 inldt(B)       im&0x3F=2        # table bit of a selector
+cond 16 code(B)        im&0x3F=0x20
+cond 16 wdata(B)       im&0x3F=0x21     # writable data
+cond 16 readable(B)    im&0x3F=0x22
+cond 16 dplok(A,B)     im&0x3F=0x23     # conforming code, or DPL >= max(CPL, RPL)
+cond 16 tssfree(B)     im&0x3F=0x24
+cond 16 tssbusy(B)     im&0x3F=0x25
+cond 16 ldtdesc(B)     im&0x3F=0x26
+cond 16 intgate(B)     im&0x3F=0x27     # interrupt or trap gate
+cond 16 taskgate(B)    im&0x3F=0x28
+cond 16 callgate(B)    im&0x3F=0x29
+cond 16 farcode(A,B)   im&0x3F=0x2A     # code that JMP or CALL may enter
+cond 16 retcode(A,B)   im&0x3F=0x2B     # code that RET may enter
+cond 16 stackok(A,B)   im&0x3F=0x2C     # RPL = DPL = CPL
+cond 16 samelevel(B)   im&0x3F=0x2D     # conforming, or DPL = CPL
+cond 17 tst.z
+cond 18 nt
+cond 19 stackfault
+cond 20 dpl(B)>=max(cpl,rpl(A))
+cond 21 dpl(B)==cpl
+cond 22 dpl(B)<=cpl
+cond 23 rpl(A)==dpl(B)
+cond 24 null(A)
+cond 25 rpl(A)<=cpl
+cond 26 rpl(A)==cpl
+cond 27 dpl(A)==dpl(B)
+cond 28 tst.c
+cond 29 basesp                          # the memory operand has ESP as its base
+cond 30 dpl(B)<=rpl(A)
+cond 31 af
+
+# ---------------------------------------------------------------- fixed addresses: number, name in the RTL, label
+vector 0  V_RESET reset
+vector 2  V_IDLE  idle
+vector 4  V_PF    v_pf
+vector 6  V_GP    v_gp
+vector 8  V_DT    v_dt
+vector 10 V_INT   v_int
+vector 12 V_IPF   v_ipf
+vector 14 V_IGP   gp0
+vector 16 V_UD    ud
+
+# ---------------------------------------------------------------- what the checks know about registers
+keep xc=13 xn=0                         # must hold again when an instruction ends
+scratch t0 t1 t2 t3 t4 t5 t6 t7 xv xe xs        # undefined when an instruction starts
+depth 3                                 # return addresses the sequencer can hold
+
+# ---------------------------------------------------------------- decode table, 36 bits: field, lowest bit, width
+dfield ent 0 10
+dfield m  10 1
+dfield im 11 3
+dfield gr 14 4
+dfield sz 18 2
+dfield or 20 1
+dfield al 21 4
+dfield ej 25 1
+dfield rr 26 1
+dfield lk 27 1
+dfield gh 28 1
+dfield pv 29 3
+dattr /r      m=1                       # has a ModRM byte
+dattr byte    sz=0
+dattr dword   sz=3
+dattr imm8s   im=1                      # sign-extended byte
+dattr immv    im=2                      # 16 or 32 bits
+dattr imm16   im=3
+dattr moffs   im=4
+dattr ptr     im=5                      # far pointer
+dattr imm8u   im=6
+dattr imm16_8 im=7                      # ENTER
+dattr opreg   or=1                      # register number in the opcode
+dattr early   ej=1                      # the decoder makes the jump
+dattr regonly rr=1                      # mod is ignored
+dattr lock    lk=1                      # LOCK is allowed on the memory form
+dattr cpl0    pv=1
+dattr prot    pv=2                      # not in real mode or V86
+dattr prot0   pv=3                      # both
+dattr iopl    pv=4                      # CPL <= IOPL
+dattr vmiopl  pv=5                      # IOPL 3 in V86
