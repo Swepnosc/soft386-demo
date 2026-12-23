@@ -6,7 +6,7 @@
 
 The repository contains the core (`t386` in the sources), a Linux machine and a DOS machine built around it, and the tests.
 
-Claude wrote almost all of the RTL, microcode and tests, with high-level direction from a human. The design, with RTL and microcode written from scratch, was shaped by a close study of [z386](https://github.com/nand2mario/z386), an open-source 386 core for larger FPGAs. See the [AI disclaimer](AI-DISCLAIMER.md) for details.
+Claude wrote almost all of the RTL, microcode and tests, with high-level direction from a human. The code is published in its working form, without refactoring for readability. The design, with RTL and microcode written from scratch, was shaped by a close study of [z386](https://github.com/nand2mario/z386), an open-source 386 core for larger FPGAs. See the [AI disclaimer](AI-DISCLAIMER.md) and the [chat log](docs/chat-log.md) for details.
 
 > [!NOTE]
 > This is a demo snapshot, adapted from the original working codebase: the directories have been reorganized and earlier revisions left out. Development may move to a separate repository, in which case this README will link to it.
@@ -29,7 +29,7 @@ The cache is inside the core and is virtually indexed and physically tagged (VIP
 | Dhrystone 2.2 | 0.299 DMIPS/MHz | 16.1 DMIPS | 0.212 | 0.212 |
 | CoreMark 1.0 | 0.838 CoreMark/MHz | 45.3 CoreMark | 0.288 | 0.256 |
 
-Measured in RTL simulation of the core, with programs built by gcc 13.3.0 at `-O2` (Dhrystone also with `-fno-inline`). The CoreMark run is shorter than the 10 seconds its rules require, so this is not an official score. The 80386 column adds up the clock counts in Intel's manual and leaves out memory waits.
+<sub>Measured in RTL simulation of the core, with programs built by gcc 13.3.0 at `-O2` (Dhrystone also with `-fno-inline`). The CoreMark run is shorter than the 10 seconds its rules require, so this is not an official score. The 80386 column adds up the clock counts in Intel's manual and leaves out memory waits.</sub>
 
 ### Implementation results
 
@@ -41,7 +41,7 @@ Resource use and estimated clock on the Gowin GW2AR-18 (20,736 LUT4s, 46 block R
 | Linux machine | 6,230 (30%) | 19 (41%) | 61.7 to 65.6 MHz |
 | DOS machine | 9,823 (47%) | 24 (52%) | 51.2 to 55.7 MHz |
 
-Clock ranges cover five placement seeds for the core and four for each machine. The target for both machines is 54 MHz: the Linux machine meets it with every seed, the DOS machine with one of four. Placement alone shifts a result by several MHz, which is why the core alone can come out slower than the Linux machine.
+<sub>Clock ranges cover five placement seeds for the core and four for each machine. The target for both machines is 54 MHz: the Linux machine meets it with every seed, the DOS machine with one of four. Placement alone shifts a result by several MHz, which is why the core alone can come out slower than the Linux machine.</sub>
 
 ## Project status
 
@@ -121,19 +121,45 @@ Comparisons with Bochs 2.7 are skipped if it is not installed. To boot Linux or 
 | [bus/](bus/contract.md) | The bus between the core and everything else |
 | [soc-linux/](soc-linux/README.md) | The Linux machine, its BIOS, and scripts that build the disk image |
 | [soc-dos/](soc-dos/README.md) | The DOS machine, its BIOS, and scripts that build the disk image |
+| [docs/](docs/chat-log.md) | The chat log: the conversation in which the core was made, translated and shortened |
 
-The design documents and the conversation behind the project will follow once they have been edited.
+The design documents may follow once they have been edited.
 
 ## Known limitations
 
-- **Hardware.** The SDRAM, SPI flash and SD card are only models in the simulation, so timing against the real parts is unchecked.
-- **Bitstreams.** None are included. A circuit built for this FPGA with the open-source tools has been [reported](https://github.com/YosysHQ/apicula/issues/514) to compute wrong values on a real chip. The nextpnr version used here contains a later fix. With such a fix, smaller circuits in the same report passed on a Tang Nano 20K, but a larger one still failed with some seeds. Gowin EDA should be the safer choice for a first build, although it has not been tried with this design.
-- **Clock estimates.** nextpnr does not time paths through the multiplier, so the clock figures do not account for them. To reproduce the figures, use version 0.11.1.89.post871.dev0 or later. Release 0.11.1 also ignores the delay of small LUTs and reports much higher clocks. The DOS machine has little margin at 54 MHz: three more placements, with the cells shuffled, reached 54.1 to 57.0 MHz.
-- **Testing.** Six bugs were found in the core after it had booted Linux, and versions that contained them scored almost the same on SingleStepTests. More are likely. Windows, commercial DOS games and DOS/4GW have not been tried.
-- **Sound Blaster.** Recording and MIDI are not implemented.
-- **LOCK.** The bus lock does not cover descriptor reads, the page walker's writes or the checks made before an accessed or busy bit is set, and in two cases it is released too early. This matters only with a second bus master that uses the same locks. Both machines here have one CPU and leave the lock off.
-- **TLB test registers.** TR6 and TR7 hold the value written to them but do not access the TLB.
-- **Devices.** The DOS machine has no SVGA, mouse, joystick or floppy. The Linux machine runs from a RAM disk, so files are lost on a restart.
+### Hardware
+
+- The SDRAM, SPI flash and SD card are only models in the simulation, so timing against the real parts is unchecked.
+- No bitstreams are included.
+
+### Toolchain
+
+- A circuit built for this FPGA with the open-source tools has been [reported](https://github.com/YosysHQ/apicula/issues/514) to compute wrong values on a real chip. The nextpnr version used here contains a later fix.
+- With such a fix, smaller circuits in the same report passed on a Tang Nano 20K, but a larger one still failed with some seeds.
+- Gowin EDA should be the safer choice for a first build, although it has not been tried with this design.
+
+### Clock estimates
+
+- nextpnr does not time paths through the multiplier, so the clock figures do not account for them.
+- To reproduce the figures, use nextpnr 0.11.1.89.post871.dev0 or later. Release 0.11.1 ignores the delay of small LUTs and reports much higher clocks.
+- The DOS machine has little margin at 54 MHz. Three more placements, with the cells shuffled, reached 54.1 to 57.0 MHz.
+
+### Testing
+
+- Six bugs were found in the core after it had booted Linux. All six have been fixed, but more are likely.
+- Versions that contained those bugs scored almost the same on SingleStepTests.
+- Windows, commercial DOS games and DOS/4GW have not been tried.
+
+### CPU core
+
+- LOCK has gaps. The bus lock does not cover descriptor reads, the page walker's writes or the checks made before an accessed or busy bit is set, and in two cases it is released too early. This matters only with a second bus master that uses the same locks. Both machines here have one CPU and leave the lock off.
+- The TLB test registers, TR6 and TR7, hold the value written to them but do not access the TLB.
+
+### Peripherals
+
+- The Sound Blaster has no recording or MIDI.
+- The DOS machine has no SVGA, mouse, joystick or floppy.
+- The Linux machine runs from a RAM disk, so files are lost on a restart.
 
 ## Acknowledgments
 
