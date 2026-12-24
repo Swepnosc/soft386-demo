@@ -161,6 +161,11 @@ The design documents may follow once they have been edited.
 - The DOS machine has no SVGA, mouse, joystick or floppy.
 - The Linux machine runs from a RAM disk, so files are lost on a restart.
 
+## Related projects
+
+- [tang20k-pcat](https://github.com/the-parts-bin/tang20k-pcat) by ThePartsBin is a 386 PC/AT for the same board, made independently and a little earlier. It runs MS-DOS, Doom and Ultima VII on real hardware, and is a more complete system than this demo.
+- [z386](https://github.com/nand2mario/z386) by nand2mario is a 386 core for larger FPGAs, built around Intel's original 386 microcode.
+
 ## Acknowledgments
 
 - **Design.** [z386](https://github.com/nand2mario/z386) by nand2mario was the main influence, though none of its RTL or microcode is used. The [80386 microcode analysis](https://github.com/reenigne/x86_microcode/tree/main/80386) by reenigne helped settle an exception case on which the manual and other sources disagree.
